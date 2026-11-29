@@ -14,6 +14,8 @@ const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === 'seatbelt';
 
 const localBindingConfig = {
   main: 'vinext/server/app-router-entry',
+  // Both the build plugin and the locked Wrangler preview must support this date.
+  compatibility_date: '2026-08-01',
   compatibility_flags: ['nodejs_compat'],
   d1_databases: d1
     ? [
