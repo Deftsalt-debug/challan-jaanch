@@ -225,7 +225,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .card-flat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .card-soft { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
 .card-dark { background: var(--panel); color: #fff; border: 1px solid var(--panel-line); border-radius: var(--radius); }
-.action-card { border-top: 3px solid var(--accent); }
 .payment-help[open] { border-color: var(--accent-line); }
 .payment-help summary { line-height: 1.5; padding-block: 0.25rem; }
 .payment-help summary::marker { color: var(--accent); }

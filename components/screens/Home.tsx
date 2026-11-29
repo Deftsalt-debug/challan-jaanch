@@ -34,20 +34,17 @@ export function Home({ language, onStartCase, onUpload, onScam }: HomeProps) {
     <>
       <section className="container-x pb-12 pt-8 sm:pt-12">
         <div className="max-w-3xl">
-          <p className="eyebrow">{t(language, 'EVIDENCE · MESSAGE SAFETY · PAYMENT FOLLOW-UP', 'सबूत · संदेश सुरक्षा · भुगतान पूछताछ')}</p>
-          <h1 className="h1 mt-5 max-w-2xl">{t(language, 'Check an eChallan before you pay it or contest it.', 'ई-चालान भरने या आपत्ति करने से पहले उसे जाँचें।')}</h1>
-          <p className="lede mt-4 max-w-2xl">{t(language, 'Compare your records, look for scam warning signs, or find your next step after payment. No account or upload required.', 'अपने रिकॉर्ड मिलाएँ, ठगी के संकेत देखें, या भुगतान के बाद अगला कदम खोजें। खाते या अपलोड की ज़रूरत नहीं।')}</p>
+          <h1 className="h1 max-w-2xl">{t(language, 'Check an eChallan before you pay it or contest it.', 'ई-चालान भरने या आपत्ति करने से पहले उसे जाँचें।')}</h1>
           <p className="help mt-3 max-w-2xl">{t(language, 'Comparison and message checks run in your browser. Optional AI document reading sends files for processing only with your consent.', 'तुलना और संदेश जाँच आपके ब्राउज़र में चलती हैं। वैकल्पिक AI दस्तावेज़ पढ़ने के लिए सिर्फ़ आपकी सहमति से फ़ाइलें प्रोसेसिंग के लिए भेजी जाती हैं।')}</p>
         </div>
 
         <div className="mt-9 grid gap-4 md:grid-cols-2">
-          <article className="card action-card flex flex-col p-6 sm:p-7">
-            <p className="eyebrow">{t(language, 'I think my challan is wrong', 'मुझे लगता है मेरा चालान ग़लत है')}</p>
+          <article className="card flex flex-col p-6 sm:p-7">
             <h2 className="h2 mt-2">{t(language, 'Check the evidence', 'सबूत जाँचें')}</h2>
             <ul className="mt-4 space-y-2 text-[15px] text-ink-2">
-              <li className="flex gap-2"><span className="text-good" aria-hidden>✓</span>{t(language, 'Compare the plate and vehicle type across three records', 'तीन रिकॉर्ड में नंबर और वाहन प्रकार मिलाएँ')}</li>
-              <li className="flex gap-2"><span className="text-good" aria-hidden>✓</span>{t(language, 'See the 45-day pay-or-contest date for your issue date', 'अपनी जारी तारीख़ के लिए 45 दिन की भुगतान-या-आपत्ति तारीख़ देखें')}</li>
-              <li className="flex gap-2"><span className="text-good" aria-hidden>✓</span>{t(language, 'Download a packet you can take to the official grievance route', 'ऐसा पैकेट डाउनलोड करें जो आधिकारिक शिकायत रास्ते पर ले जाया जा सके')}</li>
+              <li className="flex gap-2">{t(language, 'Compare the plate and vehicle type across three records', 'तीन रिकॉर्ड में नंबर और वाहन प्रकार मिलाएँ')}</li>
+              <li className="flex gap-2">{t(language, 'See the 45-day pay-or-contest date for your issue date', 'अपनी जारी तारीख़ के लिए 45 दिन की भुगतान-या-आपत्ति तारीख़ देखें')}</li>
+              <li className="flex gap-2">{t(language, 'Download a packet you can take to the official grievance route', 'ऐसा पैकेट डाउनलोड करें जो आधिकारिक शिकायत रास्ते पर ले जाया जा सके')}</li>
             </ul>
             <div className="mt-auto flex flex-col gap-2 pt-6 sm:flex-row sm:flex-wrap">
               <button onClick={onUpload} className="btn btn-primary btn-lg">{t(language, 'Check my challan', 'मेरा चालान जाँचें')}</button>
@@ -55,13 +52,12 @@ export function Home({ language, onStartCase, onUpload, onScam }: HomeProps) {
             </div>
           </article>
 
-          <article className="card action-card flex flex-col p-6 sm:p-7">
-            <p className="eyebrow">{t(language, 'I got a message about a challan', 'मुझे चालान का संदेश मिला है')}</p>
+          <article className="card flex flex-col p-6 sm:p-7">
             <h2 className="h2 mt-2">{t(language, 'Check for scam warning signs', 'ठगी के चेतावनी संकेत जाँचें')}</h2>
             <ul className="mt-4 space-y-2 text-[15px] text-ink-2">
-              <li className="flex gap-2"><span className="text-good" aria-hidden>✓</span>{t(language, 'Paste the SMS, WhatsApp or link; it is never opened', 'SMS, WhatsApp या लिंक चिपकाएँ; वह कभी खोला नहीं जाता')}</li>
-              <li className="flex gap-2"><span className="text-good" aria-hidden>✓</span>{t(language, 'Spot APK lures, OTP requests, UPI handles and lookalike sites', 'APK जाल, OTP माँग, UPI पते और नकली साइटें पहचानें')}</li>
-              <li className="flex gap-2"><span className="text-good" aria-hidden>✓</span>{t(language, 'Get the right steps for what already happened, including 1930', 'जो हो चुका है उसके लिए सही क़दम पाएँ, 1930 सहित')}</li>
+              <li className="flex gap-2">{t(language, 'Paste the SMS, WhatsApp or link; it is never opened', 'SMS, WhatsApp या लिंक चिपकाएँ; वह कभी खोला नहीं जाता')}</li>
+              <li className="flex gap-2">{t(language, 'Spot APK lures, OTP requests, UPI handles and lookalike sites', 'APK जाल, OTP माँग, UPI पते और नकली साइटें पहचानें')}</li>
+              <li className="flex gap-2">{t(language, 'Get the right steps for what already happened, including 1930', 'जो हो चुका है उसके लिए सही क़दम पाएँ, 1930 सहित')}</li>
             </ul>
             <div className="mt-auto pt-6">
               <button onClick={onScam} className="btn btn-secondary btn-lg">{t(language, 'Check a message', 'संदेश जाँचें')}</button>
@@ -74,7 +70,7 @@ export function Home({ language, onStartCase, onUpload, onScam }: HomeProps) {
       <section className="border-y border-line bg-surface">
         <div className="container-x py-14">
           <p className="eyebrow">{t(language, 'How it works', 'यह कैसे काम करता है')}</p>
-          <h2 className="h2 mt-2 max-w-2xl">{t(language, 'You confirm the facts. Fixed rules do the comparing.', 'तथ्य आप पुष्ट करते हैं। तुलना तय नियम करते हैं।')}</h2>
+          <h2 className="h2 mt-2 max-w-2xl">{t(language, 'You confirm the facts. Fixed rules do the comparing.', 'तुलना कैसे होती है')}</h2>
           <ol className="mt-8 grid gap-6 md:grid-cols-3">
             {steps.map(([title, body], index) => (
               <li key={title} className="flex gap-4">
@@ -92,8 +88,7 @@ export function Home({ language, onStartCase, onUpload, onScam }: HomeProps) {
       <section className="container-x py-14">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="eyebrow">{t(language, 'Try it with synthetic records', 'नकली रिकॉर्ड से आज़माएँ')}</p>
-            <h2 className="h2 mt-2">{t(language, 'Three cases, three different honest answers.', 'तीन केस, तीन अलग ईमानदार जवाब।')}</h2>
+            <h2 className="h2 mt-2">{t(language, 'Sample challans', 'नमूना चालान')}</h2>
           </div>
           <p className="help max-w-md">{t(language, 'Nothing here is a real challan. Registration marks use ZZ, which is not an Indian state code.', 'यहाँ कुछ भी असली चालान नहीं है। पंजीकरण नंबर ZZ से शुरू होते हैं, जो किसी भारतीय राज्य का कोड नहीं है।')}</p>
         </div>
