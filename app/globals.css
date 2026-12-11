@@ -345,3 +345,68 @@ button.progress-step:hover .progress-label { color: var(--ink); text-decoration:
   html { scroll-behavior: auto; }
   * { transition: none !important; }
 }
+
+/* Evidence and message entry points, with the fictional case shown in context. */
+.check-entry {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 5rem);
+  margin-bottom: 2.25rem;
+}
+.check-entry .h1 { font-size: clamp(2rem, 3.55vw, 3.35rem); }
+.check-entry:lang(hi) .h1 { line-height: 1.32; letter-spacing: normal; }
+.check-paths { margin: 1.6rem 0 1.2rem; }
+.check-paths > div {
+  display: grid;
+  grid-template-columns: minmax(12rem, 39%) 1fr;
+  align-items: center;
+  padding: 1rem 0;
+  gap: 1rem;
+  border-top: 1px solid var(--line-strong);
+}
+.check-paths > div:last-child { border-bottom: 1px solid var(--line-strong); }
+.check-paths .btn { padding-inline: .75rem; }
+.check-paths p { font-size: .98rem; line-height: 1.5; }
+.plate-example {
+  padding: clamp(1.2rem, 2.5vw, 2.25rem);
+  border: 1px solid var(--panel-line);
+  background: var(--panel);
+  border-radius: var(--radius);
+  color: #fff;
+  text-align: center;
+}
+.plate-example h2 {
+  border-bottom: 1px solid #ffffff4d;
+  padding-bottom: .85rem;
+  font-weight: 650;
+  font-size: 1.15rem;
+}
+.plate-example dl { margin: 1.25rem auto; width: max-content; max-width: 100%; }
+.plate-example dt { font-size: .9rem; margin: 1rem 0 .45rem; color: #dae7fb; }
+.plate-example dd {
+  color: #142035;
+  background: white;
+  padding: .32em .52em;
+  border-radius: 5px;
+  border: 4px double #142035;
+  font: 700 clamp(1.4rem, 2.75vw, 2.32rem)/1.15 Menlo, Consolas, monospace;
+  letter-spacing: .09em;
+  white-space: nowrap;
+}
+.plate-example mark {
+  padding: .025em 0 .025em .09em;
+  background: #ffdb78;
+  color: #142035;
+  text-decoration: underline;
+  text-underline-offset: .08em;
+}
+.plate-example p { color: #dae7fb; font-size: .94rem; margin-bottom: 1rem; }
+@media (max-width: 960px) {
+  .check-paths > div { grid-template-columns: 1fr; gap: .5rem; }
+  .check-paths { margin-block: 1.1rem; }
+}
+@media (max-width: 735px) {
+  .check-entry { grid-template-columns: minmax(0,1fr); margin-bottom: 1rem; }
+  .plate-example dd { font-size: clamp(1.2rem, 7.8vw, 2rem); }
+}

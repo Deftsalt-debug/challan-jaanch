@@ -1,14 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/Modal';
 import { HowItWorksDrawer } from '../components/ProductGuide';
-import { ScamShield } from '../components/ScamShield';
 import { Shell, Stage } from '../components/Shell';
 import { Home } from '../components/screens/Home';
 import { PacketMode, PacketScreen, shownChallanNumber, shownPlateValue } from '../components/screens/Packet';
-import { ResultScreen } from '../components/screens/Result';
-import { ReviewScreen } from '../components/screens/Review';
 import { ProcessingMode, ProcessingScreen, UploadKey, UploadScreen, UploadedFiles, selectedUploads } from '../components/screens/Upload';
 import {
   DemoCase,
@@ -24,6 +21,10 @@ import {
 } from '../lib/cases';
 import { localeTag, t } from '../lib/i18n';
 import { useLanguage } from '../lib/use-language';
+
+const ScamShield = lazy(() => import('../components/ScamShield').then(mod => ({ default: mod.ScamShield })));
+const ReviewScreen = lazy(() => import('../components/screens/Review').then(mod => ({ default: mod.ReviewScreen })));
+const ResultScreen = lazy(() => import('../components/screens/Result').then(mod => ({ default: mod.ResultScreen })));
 
 type TransmissionState = 'none' | 'application_route_only' | 'openai_completed' | 'openai_attempted_unconfirmed';
 
@@ -123,7 +124,7 @@ export default function HomePage() {
       else window.history.pushState(entry, '');
     }
     showStage(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   };
   const openScamCheck = () => {
     cancelProcessing();
@@ -354,7 +355,7 @@ export default function HomePage() {
     setExportError('');
     setPacketMode('redacted');
     setCaseFile(cloneCase(cases['wrong-vehicle']));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   };
 
   // Anything the citizen typed or attached. Synthetic demo cases hold nothing
@@ -469,13 +470,15 @@ export default function HomePage() {
   return (
     <>
       <Shell stage={stage} language={language} onLanguage={toggleLanguage} onHome={requestReset} onScam={openScamCheck} onDelete={stage === 'scam' ? leaveScamCheck : requestReset} onHelp={() => setGuideOpen(true)} onStep={go} guideText={guideText}>
-        {stage === 'home' && <Home language={language} onStartCase={startCase} onUpload={() => go('upload')} onScam={openScamCheck} />}
-        {stage === 'scam' && <ScamShield language={language} onBack={leaveScamCheck} />}
-        {stage === 'upload' && <UploadScreen language={language} files={files} setFile={setFile} error={uploadError} aiConsent={aiConsent} setAiConsent={setAiConsent} manualKind={manualKind} setManualKind={setManualKind} onAnalyse={analyseUploads} onManual={prepareManualUploads} onStartCase={startCase} />}
-        {stage === 'processing' && <ProcessingScreen mode={processingMode} language={language} />}
-        {stage === 'review' && <ReviewScreen caseFile={caseFile} language={language} confirmed={confirmed} selectedKey={selectedKey} notice={notice} files={files} onSelect={setSelectedKey} onChange={updateFact} onClarity={updateClarity} onConfirm={toggleConfirmation} onDetail={updateCaseDetail} onCompare={() => go('result')} />}
-        {stage === 'result' && <ResultScreen caseFile={caseFile} language={language} assessment={assessment} onPacket={() => go('packet')} onReview={reviewField} onStartCase={startCase} />}
-        {stage === 'packet' && <PacketScreen caseFile={caseFile} language={language} assessment={assessment} packetMode={packetMode} setPacketMode={setPacketMode} attested={attested} setAttested={setAttested} exporting={exporting} exportError={exportError} onDownload={downloadPdf} onManifest={downloadManifest} onReview={() => go('review')} />}
+        <Suspense fallback={<p role="status" className="container-x py-12">{t(language, 'Opening check…', 'जाँच खुल रही है…')}</p>}>
+          {stage === 'home' && <Home language={language} onStartCase={startCase} onUpload={() => go('upload')} onScam={openScamCheck} />}
+          {stage === 'scam' && <ScamShield language={language} onBack={leaveScamCheck} />}
+          {stage === 'upload' && <UploadScreen language={language} files={files} setFile={setFile} error={uploadError} aiConsent={aiConsent} setAiConsent={setAiConsent} manualKind={manualKind} setManualKind={setManualKind} onAnalyse={analyseUploads} onManual={prepareManualUploads} onStartCase={startCase} />}
+          {stage === 'processing' && <ProcessingScreen mode={processingMode} language={language} />}
+          {stage === 'review' && <ReviewScreen caseFile={caseFile} language={language} confirmed={confirmed} selectedKey={selectedKey} notice={notice} files={files} onSelect={setSelectedKey} onChange={updateFact} onClarity={updateClarity} onConfirm={toggleConfirmation} onDetail={updateCaseDetail} onCompare={() => go('result')} />}
+          {stage === 'result' && <ResultScreen caseFile={caseFile} language={language} assessment={assessment} onPacket={() => go('packet')} onReview={reviewField} onStartCase={startCase} />}
+          {stage === 'packet' && <PacketScreen caseFile={caseFile} language={language} assessment={assessment} packetMode={packetMode} setPacketMode={setPacketMode} attested={attested} setAttested={setAttested} exporting={exporting} exportError={exportError} onDownload={downloadPdf} onManifest={downloadManifest} onReview={() => go('review')} />}
+        </Suspense>
       </Shell>
       <HowItWorksDrawer open={guideOpen} language={language} onClose={() => setGuideOpen(false)} />
       <ConfirmDialog
