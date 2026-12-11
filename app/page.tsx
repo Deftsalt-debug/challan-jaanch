@@ -186,6 +186,10 @@ export default function HomePage() {
       setUploadError(t(language, `${file.name} is not a supported JPG, PNG or PDF file.`, `${file.name} समर्थित JPG, PNG या PDF फ़ाइल नहीं है।`));
       return;
     }
+    if (file && !file.size) {
+      setUploadError(t(language, 'This file is empty. Choose a readable copy.', 'यह फ़ाइल खाली है। दूसरी प्रति चुनें।'));
+      return;
+    }
     if (file && file.size > 10 * 1024 * 1024) {
       setUploadError(t(language, `${file.name} is larger than 10 MB.`, `${file.name} 10 MB से बड़ी है।`));
       return;

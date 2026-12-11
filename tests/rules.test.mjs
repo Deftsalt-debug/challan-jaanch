@@ -678,3 +678,26 @@ test('Scam Shield flags a UPI handle for verification without claiming ownership
   const email = inspectChallanMessage({ ...quiet, message: 'Contact helpdesk@example.com for details' });
   assert.ok(!email.signals.some((signal) => signal.id === 'upi-handle'));
 });
+
+test('empty and malformed uploads stop before extraction', async () => {
+  const { POST } = await import('../app/api/analyze/route.ts');
+  const saved = process.env.OPENAI_API_KEY;
+  const original = globalThis.fetch;
+  process.env.OPENAI_API_KEY = 'fixture';
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw Error('unexpected request'); };
+  try {
+    for (const value of ['', 'AA=', '==AA', 'AA!=']) {
+      const documents = [mockImage('ok.png'), { ...mockImage('bad.png'), data: 'data:image/png;base64,' + value }];
+      const response = await POST(new Request('http://localhost/api/analyze', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ documents }),
+      }));
+      assert.equal(response.status, 400);
+    }
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = original;
+    if (saved === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = saved;
+  }
+});

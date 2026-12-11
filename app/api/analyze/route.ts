@@ -102,6 +102,16 @@ export async function POST(request: Request) {
     return json({ code: 'UNSUPPORTED_DOCUMENT', message: 'Use clear JPG, PNG or PDF files under 10 MB each.' }, 413);
   }
 
+  // Bound decoded file sizes too. Reject empty and malformed payloads locally.
+  for (const file of documents) {
+    const encoded = file.data.slice(file.data.indexOf(',') + 1);
+    const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0;
+    if (!encoded || encoded.length % 4 || /[^A-Za-z0-9+/]/.test(encoded.slice(0, encoded.length - padding)) ||
+        encoded.length / 4 * 3 - padding > 10 * 1024 * 1024) {
+      return json({ code: 'INVALID_FILE', message: 'Choose a readable, non-empty document up to 10 MB.' }, 400);
+    }
+  }
+
   const fileParts = documents.map((file) => file.type === 'application/pdf'
     ? { type: 'input_file', filename: file.name, file_data: file.data }
     : { type: 'input_image', image_url: file.data, detail: 'high' });
@@ -110,6 +120,7 @@ export async function POST(request: Request) {
   try {
     openAIResponse = await fetch('https://api.openai.com/v1/responses', {
       method: 'POST',
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(45_000)]),
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: process.env.OPENAI_MODEL || 'gpt-5.6-terra',
@@ -130,7 +141,6 @@ export async function POST(request: Request) {
         }],
         text: { format: { type: 'json_schema', name: 'challan_evidence_extraction', strict: true, schema: extractionSchema } },
       }),
-      signal: AbortSignal.timeout(45_000),
     });
   } catch {
     return json({ code: 'EXTRACTION_UNREACHABLE', message: 'The extraction service could not be reached. Continue with manual verification; no finding will be generated from blank values.' }, 502);

@@ -1,6 +1,6 @@
 'use client';
 
-import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, DragEvent, useEffect, useRef, useState } from 'react';
 import { ManualCaseKind } from '../../lib/cases';
 import { Language, t } from '../../lib/i18n';
 import { Callout, Chip, cx, moveSelection } from '../ui';
@@ -25,15 +25,28 @@ export function selectedUploads(files: UploadedFiles): Array<readonly [UploadKey
 function FileRow({ language, label, description, file, onFile }: { language: Language; label: string; description: string; file?: File; onFile: (file?: File) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const previewUrl = useMemo(() => file?.type.startsWith('image/') ? URL.createObjectURL(file) : undefined, [file]);
-  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
-  const handle = (event: ChangeEvent<HTMLInputElement>) => onFile(event.target.files?.[0]);
-  const drop = (event: DragEvent<HTMLDivElement>) => { event.preventDefault(); setDragging(false); onFile(event.dataTransfer.files?.[0]); };
+  const preview = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const element = preview.current;
+    if (!element || !file?.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(file);
+    element.style.backgroundImage = `url(${url})`;
+    return () => {
+      element.style.backgroundImage = '';
+      URL.revokeObjectURL(url);
+    };
+  }, [file]);
+  const handle = (event: ChangeEvent<HTMLInputElement>) => {
+    const next = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (next) onFile(next);
+  };
+  const drop = (event: DragEvent<HTMLDivElement>) => { event.preventDefault(); setDragging(false); const next = event.dataTransfer.files?.[0]; if (next) onFile(next); };
   return (
     <div onDragEnter={(event) => { event.preventDefault(); setDragging(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false); }} onDrop={drop} className={cx('flex items-center gap-4 rounded-[10px] border p-3 transition sm:p-4', dragging ? 'border-accent bg-accent-soft' : file ? 'border-good-line bg-good-soft/50' : 'border-dashed border-line-strong bg-surface')}>
-      <input ref={inputRef} type="file" accept="image/jpeg,image/png,application/pdf" className="sr-only" onChange={handle} />
-      {previewUrl
-        ? <span role="img" aria-label={t(language, 'Selected file preview', 'चुनी गई फ़ाइल की झलक')} className="h-14 w-14 shrink-0 rounded-lg border border-line bg-cover bg-center" style={{ backgroundImage: `url(${previewUrl})` }} />
+      <input ref={inputRef} aria-label={label} tabIndex={-1} type="file" accept="image/jpeg,image/png,application/pdf" className="sr-only" onChange={handle} />
+      {file?.type.startsWith('image/')
+        ? <span ref={preview} role="img" aria-label={t(language, 'Selected file preview', 'चुनी गई फ़ाइल की झलक')} className="h-14 w-14 shrink-0 rounded-lg border border-line bg-cover bg-center" />
         : <span className={cx('grid h-14 w-14 shrink-0 place-items-center rounded-lg text-xs font-bold', file ? 'bg-good text-on-accent' : 'bg-surface-3 text-ink-2')}>{file ? 'PDF' : dragging ? t(language, 'Drop', 'छोड़ें') : '+'}</span>}
       <div className="min-w-0 flex-1">
         <p className="label">{label}</p>
@@ -42,8 +55,8 @@ function FileRow({ language, label, description, file, onFile }: { language: Lan
           : <p className="help mt-0.5">{description}</p>}
       </div>
       <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
-        <button type="button" onClick={() => inputRef.current?.click()} className="btn btn-secondary btn-sm">{file ? t(language, 'Replace', 'बदलें') : t(language, 'Choose', 'चुनें')}</button>
-        {file && <button type="button" onClick={() => onFile(undefined)} className="btn btn-ghost btn-sm text-bad">{t(language, 'Remove', 'हटाएँ')}</button>}
+        <button type="button" aria-label={label + " · " + (file ? t(language, "Replace", "बदलें") : t(language, "Choose", "चुनें"))} onClick={() => inputRef.current?.click()} className="btn btn-secondary btn-sm">{file ? t(language, 'Replace', 'बदलें') : t(language, 'Choose', 'चुनें')}</button>
+        {file && <button type="button" aria-label={label + " · " + t(language, "Remove", "हटाएँ")} onClick={() => onFile(undefined)} className="btn btn-ghost btn-sm text-bad">{t(language, 'Remove', 'हटाएँ')}</button>}
       </div>
     </div>
   );
@@ -109,6 +122,11 @@ export function UploadScreen({ language, files, setFile, error, aiConsent, setAi
           <Chip tone="neutral">{t(language, 'optional', 'वैकल्पिक')}</Chip>
         </div>
         <p className="help mt-1">{t(language, 'JPG, PNG or PDF up to 10 MB each. Redacted copies with only the comparison fields are enough.', 'JPG, PNG या PDF, हर एक 10 MB तक। सिर्फ़ तुलना वाले फ़ील्ड रखने वाली छिपाई गई प्रतियाँ काफ़ी हैं।')}</p>
+        <div role="status" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-surface-3 p-3 text-sm">
+          <strong>{t(language, `${Number(Boolean(files.challan)) + Number(Boolean(files.vehicle))} of 2 primary files`, `2 में से ${Number(Boolean(files.challan)) + Number(Boolean(files.vehicle))} मुख्य फ़ाइलें`)}</strong>
+          <span>{fileCount ? t(language, 'Selected on this device', 'इस डिवाइस पर चुनी गईं') : t(language, 'Manual entry works without files', 'बिना फ़ाइलों के भी खुद भर सकते हैं')}</span>
+          {fileCount > 0 && <button className="btn btn-ghost btn-sm" type="button" onClick={() => selectedUploads(files).forEach(([key]) => setFile(key, undefined))}>{t(language, 'Clear files', 'फ़ाइलें हटाएँ')}</button>}
+        </div>
         <div className="mt-4 space-y-3">
           <FileRow language={language} label={duplicate ? t(language, 'First challan', 'पहला चालान') : t(language, 'Challan and its evidence photo', 'चालान और उसकी साक्ष्य फोटो')} description={t(language, 'Downloaded challan, notice or screenshot', 'डाउनलोड किया चालान, नोटिस या स्क्रीनशॉट')} file={files.challan} onFile={(file) => setFile('challan', file)} />
           <FileRow language={language} label={duplicate ? t(language, 'Second challan', 'दूसरा चालान') : t(language, 'Vehicle record', 'वाहन रिकॉर्ड')} description={duplicate ? t(language, 'The other challan for the same capture', 'उसी कैप्चर का दूसरा चालान') : t(language, 'Registration certificate; plate and vehicle class are enough', 'पंजीकरण प्रमाणपत्र; नंबर और वाहन श्रेणी काफ़ी हैं')} file={files.vehicle} onFile={(file) => setFile('vehicle', file)} />
