@@ -3,42 +3,48 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.13.0"
+    "node": "^22.19.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
     "dev": "vinext dev",
     "build": "vinext build",
     "start": "vinext start",
-    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
+    "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build",
-    "release:check": "npm run verify && npm audit --omit=dev"
+    "release:check": "npm run verify && npm audit --audit-level=moderate"
   },
   "dependencies": {
     "jspdf": "^4.2.1",
-    "next": "^16.3.2",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.53.1",
-    "@cloudflare/workers-types": "^5.20260823.1",
+    "@cloudflare/vite-plugin": "1.72.3",
+    "@cloudflare/workers-types": "5.20261210.1",
     "@openai/sites-vite-plugin": "^0.1.0 || ^0.2.0",
+    "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "4.2.1",
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.2",
-    "@vitejs/plugin-rsc": "^0.5.34",
+    "@vitejs/plugin-rsc": "0.5.41",
     "eslint": "9.39.4",
-    "eslint-config-next": "16.2.6",
-    "react-server-dom-webpack": "^19.2.8",
+    "eslint-config-next": "16.4.6",
+    "react-server-dom-webpack": "19.3.1",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3",
-    "vinext": "^1.0.0-beta.8",
-    "vite": "^8.2.2",
-    "wrangler": "^4.120.0"
+    "vinext": "1.4.9",
+    "vite": "8.4.4",
+    "wrangler": "4.175.0"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "satori": {
+      "fflate": "0.7.5"
+    }
+  }
 }
