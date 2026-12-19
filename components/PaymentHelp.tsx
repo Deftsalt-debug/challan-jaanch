@@ -12,7 +12,8 @@ import {
   type PaymentPortal,
 } from '../lib/payment-help';
 
-export function PaymentHelp({ language }: { language: Language }) {
+export function PaymentHelp({ language, nested = false }: { language: Language; nested?: boolean }) {
+  const Heading = nested ? 'h3' : 'h2';
   const id = useId();
   const [portal, setPortal] = useState<PaymentPortal>('other');
   const [issue, setIssue] = useState<PaymentIssue>('debited');
@@ -95,7 +96,7 @@ export function PaymentHelp({ language }: { language: Language }) {
         </div>
       </div>
       <section aria-live="polite" aria-atomic="true" className="mt-5">
-        <h3 className="h3">{pick(language, plan.title)}</h3>
+        <Heading className="h3">{pick(language, plan.title)}</Heading>
         <ol className="mt-3 list-decimal space-y-3 pl-5 text-[15px] leading-relaxed text-ink-2">
           {plan.steps.map((step, i) => (
             <li key={i}>{pick(language, step)}</li>
@@ -106,9 +107,9 @@ export function PaymentHelp({ language }: { language: Language }) {
         {pick(language, plan.destination.label)} ↗
       </a>
       <div className="mt-5 border-t border-line pt-4">
-        <h3 className="h3">
+        <Heading className="h3">
           {t(language, 'Keep ready for official support', 'आधिकारिक सहायता के लिए तैयार रखें')}
-        </h3>
+        </Heading>
         <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-ink-2">
           {plan.records.map((record) => (
             <li key={record.en}>{pick(language, record)}</li>
