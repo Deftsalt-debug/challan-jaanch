@@ -215,6 +215,14 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .animate-evidence-in { animation: stage-in .28s cubic-bezier(.2,.7,.2,1) both; }
 .stage-transition:focus { outline: none; }
 
+.review-sources summary::-webkit-details-marker { display: none; }
+.review-sources[open] summary span { transform: rotate(180deg); }
+@media (max-width: 639px) {
+  .packet-ids > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  .packet-ids dt { flex-shrink: 0; }
+  .packet-ids dd { text-align: right; }
+  .segmented > button { padding-inline: 0.65rem; white-space: normal; min-height: 40px; }
+}
 .sticky-bar { position: sticky; bottom: 0; z-index: 30; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
 
 /* Progress steps the citizen has already completed are links back to them. */
