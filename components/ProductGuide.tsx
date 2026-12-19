@@ -142,8 +142,8 @@ export function HowItWorksDrawer({
       t(language, 'Prepare a citizen packet', 'नागरिक पैकेट तैयार करें'),
       t(
         language,
-        'Only supported, confirmed claims enter the PDF, JSON manifest or share-safe brief. The app then names the three official routes — grievance, Virtual Court, Lok Adalat — and you open each one yourself.',
-        'सिर्फ़ प्रमाणित और पुष्ट दावे ही PDF, JSON मेनिफ़ेस्ट या साझा करने योग्य सार में जाते हैं। इसके बाद ऐप तीन आधिकारिक रास्ते बताता है — शिकायत, वर्चुअल कोर्ट, लोक अदालत — और हर एक आप ख़ुद खोलते हैं।',
+        'Only supported, confirmed claims enter the PDF, JSON manifest or brief. The app then names the three official routes — grievance, Virtual Court, Lok Adalat — and you open each one yourself.',
+        'सिर्फ़ प्रमाणित और पुष्ट दावे ही PDF, JSON मेनिफ़ेस्ट या सार में जाते हैं। इसके बाद ऐप तीन आधिकारिक रास्ते बताता है — शिकायत, वर्चुअल कोर्ट, लोक अदालत — और हर एक आप ख़ुद खोलते हैं।',
       ),
     ],
   ];
@@ -327,7 +327,7 @@ export function HowItWorksDrawer({
       'jsPDF + Web APIs',
       t(
         language,
-        'In-browser PDF/JSON downloads, share-safe briefing, file hashing, object URLs and speech guidance.',
+        'In-browser PDF/JSON downloads, briefing, file hashing, object URLs and speech guidance.',
         'ब्राउज़र में ही PDF/JSON डाउनलोड, सुरक्षित साझा सार, फ़ाइल हैशिंग, ऑब्जेक्ट URL और आवाज़ मार्गदर्शन।',
       ),
     ],

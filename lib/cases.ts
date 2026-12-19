@@ -590,7 +590,7 @@ function noGroundAssessment(): Assessment {
 
 /**
  * CMVR Rule 167 as amended by G.S.R. 48(E) took effect on this date. Challans
- * issued earlier fall under a different clock, so the 45-day safety date is only
+ * issued earlier fall under a different clock, so the 45-day estimate is only
  * calculated for issue dates on or after it. Every screen that shows the clock
  * asks this one function rather than repeating the date.
  */
