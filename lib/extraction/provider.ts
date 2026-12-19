@@ -1,4 +1,4 @@
-import { isValidIsoDate } from '../cases.ts';
+import { isValidIsoDate, type ManualCaseInput } from '../cases.ts';
 import type { DocumentInput } from './input.ts';
 
 const vehicleFamilies = new Set([
@@ -24,7 +24,7 @@ const stringFields = [
   'amount',
 ] as const;
 
-function validatedExtraction(value: unknown): Record<string, string | string[] | null> | null {
+export function validatedExtraction(value: unknown): ManualCaseInput | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
   if (Object.keys(record).some((key) => !Object.hasOwn(extractionSchema.properties, key))) return null;
@@ -46,7 +46,7 @@ function validatedExtraction(value: unknown): Record<string, string | string[] |
   )
     return null;
   extraction.notes = record.notes as string[];
-  return extraction;
+  return extraction as ManualCaseInput;
 }
 
 const extractionSchema = {
