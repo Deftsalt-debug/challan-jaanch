@@ -5,33 +5,24 @@ import { ManualCaseKind } from '../../lib/cases';
 import { Language, t } from '../../lib/i18n';
 import { Callout, Chip, cx, moveSelection } from '../ui';
 
-export type UploadKey = 'challan' | 'vehicle' | 'supporting';
+import { selectedUploads, type UploadKey, type UploadedFiles } from '../../lib/uploads';
+
 export type ProcessingMode = 'local' | 'ai';
-
-export interface UploadedFiles {
-  challan?: File;
-  vehicle?: File;
-  supporting?: File;
-}
-
-export function selectedUploads(files: UploadedFiles): Array<readonly [UploadKey, File]> {
-  return ([
-    ['challan', files.challan],
-    ['vehicle', files.vehicle],
-    ['supporting', files.supporting],
-  ] as const).filter((entry): entry is readonly [UploadKey, File] => Boolean(entry[1]));
-}
 
 function FileRow({ language, label, description, file, onFile }: { language: Language; label: string; description: string; file?: File; onFile: (file?: File) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const previewUrl = useMemo(() => file?.type.startsWith('image/') ? URL.createObjectURL(file) : undefined, [file]);
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
-  const handle = (event: ChangeEvent<HTMLInputElement>) => onFile(event.target.files?.[0]);
+  const handle = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) onFile(file);
+  };
   const drop = (event: DragEvent<HTMLDivElement>) => { event.preventDefault(); setDragging(false); onFile(event.dataTransfer.files?.[0]); };
   return (
     <div onDragEnter={(event) => { event.preventDefault(); setDragging(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false); }} onDrop={drop} className={cx('flex items-center gap-4 rounded-[10px] border p-3 transition sm:p-4', dragging ? 'border-accent bg-accent-soft' : file ? 'border-good-line bg-good-soft/50' : 'border-dashed border-line-strong bg-surface')}>
-      <input ref={inputRef} type="file" accept="image/jpeg,image/png,application/pdf" className="sr-only" onChange={handle} />
+      <input ref={inputRef} type="file" aria-label={label} tabIndex={-1} accept="image/jpeg,image/png,application/pdf" className="sr-only" onChange={handle} />
       {previewUrl
         ? <span role="img" aria-label={t(language, 'Selected file preview', 'चुनी गई फ़ाइल की झलक')} className="h-14 w-14 shrink-0 rounded-lg border border-line bg-cover bg-center" style={{ backgroundImage: `url(${previewUrl})` }} />
         : <span className={cx('grid h-14 w-14 shrink-0 place-items-center rounded-lg text-xs font-bold', file ? 'bg-good text-on-accent' : 'bg-surface-3 text-ink-2')}>{file ? 'PDF' : dragging ? t(language, 'Drop', 'छोड़ें') : '+'}</span>}
@@ -42,8 +33,8 @@ function FileRow({ language, label, description, file, onFile }: { language: Lan
           : <p className="help mt-0.5">{description}</p>}
       </div>
       <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
-        <button type="button" onClick={() => inputRef.current?.click()} className="btn btn-secondary btn-sm">{file ? t(language, 'Replace', 'बदलें') : t(language, 'Choose', 'चुनें')}</button>
-        {file && <button type="button" onClick={() => onFile(undefined)} className="btn btn-ghost btn-sm text-bad">{t(language, 'Remove', 'हटाएँ')}</button>}
+        <button type="button" aria-label={`${file ? t(language, 'Replace', 'बदलें') : t(language, 'Choose', 'चुनें')} · ${label}`} onClick={() => inputRef.current?.click()} className="btn btn-secondary btn-sm">{file ? t(language, 'Replace', 'बदलें') : t(language, 'Choose', 'चुनें')}</button>
+        {file && <button type="button" aria-label={`${t(language, 'Remove', 'हटाएँ')} · ${label}`} onClick={() => onFile(undefined)} className="btn btn-ghost btn-sm text-bad">{t(language, 'Remove', 'हटाएँ')}</button>}
       </div>
     </div>
   );
@@ -89,7 +80,7 @@ export function UploadScreen({ language, files, setFile, error, aiConsent, setAi
   // AI extraction reads plate and vehicle-family fields only, so it is offered
   // for the vehicle comparison and needs both primary files plus consent.
   const duplicate = manualKind === 'duplicate-event';
-  const ready = !duplicate && Boolean(files.challan && files.vehicle);
+  const ready = !duplicate && !error && Boolean(files.challan && files.vehicle);
   const fileCount = selectedUploads(files).length;
 
   return (

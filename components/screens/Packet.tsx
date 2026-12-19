@@ -1,75 +1,28 @@
 'use client';
 
-import { useState } from 'react';
-import { Assessment, DemoCase, deadlineFor, formatDate, isValidIsoDate, maskIdentifier, redactCaseText, ruleClockApplies } from '../../lib/cases';
+import { usePacket } from '../../lib/use-packet';
+import type { Review } from '../../lib/workflow';
+import { shownChallanNumber, shownPlateValue, type EvidenceSources } from '../../lib/packet';
+import { Assessment, deadlineFor, formatDate, isValidIsoDate, redactCaseText, ruleClockApplies } from '../../lib/cases';
 import { Language, pick, t } from '../../lib/i18n';
 import { OFFICIAL_ECHALLAN_URL } from '../../lib/scam-shield';
 import { NextSteps } from '../NextSteps';
 import { Callout, Segmented, cx } from '../ui';
 
-export type PacketMode = 'official' | 'redacted';
-
-/** A duplicate-event header carries two numbers joined by " / "; each is masked on its own. */
-export function shownChallanNumber(caseFile: DemoCase, packetMode: PacketMode, language: Language): string {
-  if (!caseFile.challanNumber.trim()) return t(language, 'Not confirmed', 'पुष्ट नहीं');
-  if (packetMode !== 'redacted') return caseFile.challanNumber;
-  return caseFile.challanNumber.split(' / ').map(maskIdentifier).join(' / ');
-}
-
-/** The registration mark for the header, masked in redacted mode and empty when the case has none. */
-export function shownPlateValue(caseFile: DemoCase, packetMode: PacketMode): string {
-  const plate = caseFile.facts.find((fact) => fact.key === 'rcPlate')?.value.trim() ?? '';
-  if (!plate) return '';
-  return packetMode === 'redacted' ? maskIdentifier(plate) : plate;
-}
-
-interface PacketScreenProps {
-  caseFile: DemoCase;
+interface PacketScreenProps extends Review, EvidenceSources {
   language: Language;
   assessment: Assessment;
-  packetMode: PacketMode;
-  setPacketMode: (mode: PacketMode) => void;
-  attested: boolean;
-  setAttested: (value: boolean) => void;
-  exporting: boolean;
-  exportError: string;
-  onDownload: () => void;
-  onManifest: () => void;
   onReview: () => void;
 }
 
-export function PacketScreen({ caseFile, language, assessment, packetMode, setPacketMode, attested, setAttested, exporting, exportError, onDownload, onManifest, onReview }: PacketScreenProps) {
-  const [copiedBrief, setCopiedBrief] = useState(false);
+export function PacketScreen(props: PacketScreenProps) {
+  const { caseFile, language, assessment, onReview } = props;
+  const {packetMode, setPacketMode, attested, setAttested, exporting, exportError,
+    onDownload, onManifest, copyBrief, copiedBrief, manualCopy} = usePacket(props);
   const shownPlate = shownPlateValue(caseFile, packetMode);
   const shownChallan = shownChallanNumber(caseFile, packetMode, language);
   const deadline = ruleClockApplies(caseFile.issueDate) ? deadlineFor(caseFile) : null;
   const issueDate = isValidIsoDate(caseFile.issueDate) ? formatDate(caseFile.issueDate, language) : t(language, 'Not confirmed', 'पुष्ट नहीं');
-
-  const copyBrief = async () => {
-    const safeClaim = (claim: string) => packetMode === 'redacted' ? redactCaseText(claim, caseFile) : claim;
-    const brief = [
-      t(language, 'CHALLAN JAANCH — CITIZEN-PREPARED CASE BRIEF', 'चालान जाँच — नागरिक द्वारा बनाया केस सार'),
-      t(language, 'Not government-issued · Not legal advice · No official submission performed', 'सरकार द्वारा जारी नहीं · क़ानूनी सलाह नहीं · कोई आधिकारिक आवेदन नहीं'),
-      `${t(language, 'Packet', 'पैकेट')}: ${caseFile.id}`,
-      `${t(language, 'Challan', 'चालान')}: ${shownChallan}`,
-      `${t(language, 'Vehicle identifier', 'वाहन पहचान')}: ${shownPlate || t(language, 'Not confirmed', 'पुष्ट नहीं')}`,
-      `${t(language, 'Issue date', 'जारी तारीख़')}: ${issueDate}`,
-      '',
-      t(language, 'SUPPORTED OBSERVATIONS', 'प्रमाणित अवलोकन'),
-      ...assessment.findings.map((finding, index) => `${index + 1}. ${safeClaim(pick(language, finding.neutralClaim))} [${t(language, 'Sources', 'स्रोत')}: ${finding.anchors.join(', ')}]`),
-      '',
-      `${t(language, 'Rule-based safety date', 'नियम-आधारित सुरक्षित तारीख़')}: ${deadline ? formatDate(deadline.date, language) : t(language, 'Not safely calculated', 'सुरक्षित गणना नहीं हुई')}`,
-      t(language, 'Verify the current state procedure and continue separately on the official eChallan service.', 'मौजूदा राज्य प्रक्रिया जाँचें और आधिकारिक ई-चालान सेवा पर अलग से आगे बढ़ें।'),
-      OFFICIAL_ECHALLAN_URL,
-    ].join('\n');
-    try {
-      await navigator.clipboard.writeText(brief);
-      setCopiedBrief(true);
-      window.setTimeout(() => setCopiedBrief(false), 2200);
-    } catch {
-      setCopiedBrief(false);
-    }
-  };
 
   return (
     <div className="container-x py-8 sm:py-12">
@@ -98,7 +51,7 @@ export function PacketScreen({ caseFile, language, assessment, packetMode, setPa
           </header>
           <dl className="grid gap-4 border-b border-line py-6 sm:grid-cols-3">
             <div><dt className="help">{t(language, 'Challan', 'चालान')}</dt><dd className="mono mt-1 break-all font-semibold">{shownChallan}</dd></div>
-            <div><dt className="help">{t(language, 'Vehicle identifier', 'वाहन पहचान')}</dt><dd className="mono mt-1 font-semibold">{shownPlate || t(language, 'Not confirmed', 'पुष्ट नहीं')}</dd></div>
+            <div><dt className="help">{t(language, 'Vehicle identifier', 'वाहन पहचान')}</dt><dd className="mono mt-1 break-all font-semibold">{shownPlate || t(language, 'Not confirmed', 'पुष्ट नहीं')}</dd></div>
             <div><dt className="help">{t(language, 'Issue date', 'जारी तारीख़')}</dt><dd className="mt-1 font-semibold">{issueDate}</dd></div>
           </dl>
           <section className="py-6">
@@ -119,7 +72,7 @@ export function PacketScreen({ caseFile, language, assessment, packetMode, setPa
           <section className="grid gap-5 border-t border-line py-6 sm:grid-cols-2">
             <div>
               <h3 className="h3">{t(language, 'Rule clock', 'नियम घड़ी')}</h3>
-              <p className="mt-1 font-semibold">{deadline ? `${t(language, 'Safety date', 'सुरक्षित तारीख़')}: ${formatDate(deadline.date, language)}` : t(language, 'Not safely calculated', 'सुरक्षित गणना नहीं हुई')}</p>
+              <p className="mt-1 font-semibold">{deadline ? `${t(language, 'Estimated date', 'अनुमानित तारीख़')}: ${formatDate(deadline.date, language)}` : t(language, 'Not safely calculated', 'सुरक्षित गणना नहीं हुई')}</p>
               <p className="help mt-1">{t(language, 'CMVR Rule 167 · G.S.R. 48(E) · state procedure must be verified.', 'CMVR नियम 167 · G.S.R. 48(E) · राज्य की प्रक्रिया जाँचना ज़रूरी।')}</p>
             </div>
             <div>
@@ -132,15 +85,27 @@ export function PacketScreen({ caseFile, language, assessment, packetMode, setPa
 
         <aside className="space-y-3 lg:sticky lg:top-[132px] lg:self-start">
           <div className="card-dark p-5">
-            <p className="text-sm font-semibold text-white/70">{t(language, 'Final human check', 'अंतिम मानव जाँच')}</p>
+            <h3 className="h3">{t(language, 'Check before sharing', 'साझा करने से पहले जाँचें')}</h3>
+            <p className="mt-2 text-sm text-white/85" role="status">
+              {packetMode === 'official'
+                ? t(language,'Full identifiers are visible. The manifest includes original filenames and available file hashes. Keep it private.', 'पूरे पहचान नंबर दिखते हैं। मैनिफ़ेस्ट में फ़ाइलों के असली नाम और उपलब्ध हैश होंगे। इसे निजी रखें।')
+                : t(language,'Identifiers are masked. Original filenames and file hashes are excluded.', 'पहचान नंबर छिपे हैं। असली फ़ाइल नाम और हैश शामिल नहीं हैं।')}
+            </p>
             <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-[var(--radius-sm)] border border-white/15 bg-white/5 p-3">
               <input type="checkbox" checked={attested} onChange={(event) => setAttested(event.target.checked)} className="mt-1 h-4 w-4 accent-accent" />
               <span className="text-sm leading-relaxed text-white/85">{t(language, 'I checked the displayed facts against the source records and understand this is not an official or legal conclusion.', 'मैंने दिखाए गए तथ्य स्रोत रिकॉर्ड से मिला लिए हैं और समझता/समझती हूँ कि यह कोई आधिकारिक या क़ानूनी निष्कर्ष नहीं है।')}</span>
             </label>
             <button onClick={onDownload} disabled={!attested || exporting} className="btn btn-inverse btn-block btn-lg mt-4">{exporting ? t(language, 'Building PDF…', 'PDF बन रही है…') : t(language, 'Download evidence PDF', 'साक्ष्य PDF डाउनलोड करें')}</button>
             <button onClick={onManifest} disabled={!attested} className="btn btn-outline-inverse btn-block mt-2">{t(language, 'Download manifest.json', 'manifest.json डाउनलोड करें')}</button>
-            <button onClick={copyBrief} disabled={!attested} aria-live="polite" className="btn btn-outline-inverse btn-block mt-2">{copiedBrief ? t(language, 'Brief copied ✓', 'सार कॉपी हुआ ✓') : t(language, 'Copy share-safe brief', 'साझा करने योग्य सार कॉपी करें')}</button>
-            <p className="mt-3 text-xs leading-relaxed text-white/55">{t(language, 'The authority-handoff PDF uses English; the JSON manifest and copied brief preserve both languages.', 'विभाग को देने वाली PDF अंग्रेज़ी में बनती है; JSON manifest और कॉपी किया सार दोनों भाषाएँ रखते हैं।')}</p>
+            <button onClick={copyBrief} disabled={!attested} aria-live="polite" className="btn btn-outline-inverse btn-block mt-2">
+              {copiedBrief ? t(language, 'Brief copied ✓', 'सार कॉपी हुआ ✓') :
+                packetMode === 'redacted' ? t(language, 'Copy masked brief', 'छिपे नंबरों वाला सार कॉपी करें') : t(language, 'Copy full brief', 'पूरा सार कॉपी करें')}
+            </button>
+            {manualCopy && <label className="mt-3 block text-sm">
+              {t(language,'Clipboard unavailable. Select and copy the text below.', 'क्लिपबोर्ड उपलब्ध नहीं है। नीचे का सार चुनकर कॉपी करें।')}
+              <textarea className="field mt-2" rows={6} readOnly value={manualCopy} onFocus={event=>event.target.select()}/>
+            </label>}
+            <p className="mt-3 text-xs leading-relaxed text-white/80">{t(language,'The PDF and brief use the selected language. The manifest has both English and Hindi text.', 'PDF और सार चुनी हुई भाषा में हैं। मैनिफ़ेस्ट में अंग्रेज़ी और हिंदी दोनों का पाठ है।')}</p>
             {exportError && <Callout tone="bad" role="alert" className="mt-3 text-sm">{exportError}</Callout>}
           </div>
           <div className="card-flat p-5">

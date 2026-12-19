@@ -6,7 +6,7 @@ import { ThemeChoice, useTheme } from '../lib/use-theme';
 import { AudioGuideButton } from './ProductGuide';
 import { cx, moveSelection } from './ui';
 
-export type Stage = 'home' | 'scam' | 'upload' | 'processing' | 'review' | 'result' | 'packet';
+import type { Stage } from '../lib/workflow';
 
 const stepOrder: Stage[] = ['upload', 'review', 'result', 'packet'];
 const stageLabels: Record<string, [string, string]> = {

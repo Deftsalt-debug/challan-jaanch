@@ -4,7 +4,7 @@ import { canConfirm, factLimit, factProblem, indiaDate, CaseFact, DemoCase, RULE
 import { Language, pick, t } from '../../lib/i18n';
 import { EvidenceWorkbench } from '../EvidenceWorkbench';
 import { Callout, Chip, cx } from '../ui';
-import type { UploadedFiles } from './Upload';
+import type { UploadedFiles } from '../../lib/uploads';
 
 const vehicleFamilyOptions = ['Two-wheeler', 'Passenger car', 'Goods vehicle', 'Bus', 'Three-wheeler', 'Other', 'Unknown'] as const;
 

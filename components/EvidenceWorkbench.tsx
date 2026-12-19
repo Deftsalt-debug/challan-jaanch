@@ -9,11 +9,7 @@ import { Chip, Segmented, cx } from './ui';
 type SourceKey = 'challan' | 'photo' | 'vehicle';
 type WorkbenchTab = 'sources' | 'diff' | 'timeline';
 
-interface UploadedFiles {
-  challan?: File;
-  vehicle?: File;
-  supporting?: File;
-}
+import type { UploadedFiles } from '../lib/uploads';
 
 interface EvidenceWorkbenchProps {
   caseFile: DemoCase;

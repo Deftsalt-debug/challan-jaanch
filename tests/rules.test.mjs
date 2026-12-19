@@ -506,47 +506,8 @@ test('submission pack stays inside the hackathon summary and video limits', asyn
   assert.ok(seconds <= 120, `submission video is ${seconds.toFixed(1)}s; the limit is 120s`);
 });
 
-test('packet integrity metadata never invents hashes for synthetic files', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const page = await readFile(new URL('../app/page.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(page, /sha256:\s*fileHashes\[[^\]]+\]\s*\|\|\s*`SYNTHETIC-/u);
-  assert.doesNotMatch(page, /official_submission/u);
-  assert.match(page, /mode:\s*packetMode === 'redacted' \? 'redacted_share' : 'official_handoff'/u);
-  assert.match(page, /sha256:\s*null,\s*integrity:\s*'not_computed_no_source_bytes'/u);
-  assert.match(page, /sourceRole:\s*'synthetic_fixture'/u);
-});
-
-test('citizen document transmission is explicit, optional, and described honestly', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const [container, upload, guide, api, buildNotes] = await Promise.all([
-    readFile(new URL('../app/page.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../components/screens/Upload.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../components/ProductGuide.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../app/api/analyze/route.ts', import.meta.url), 'utf8'),
-    readFile(new URL('../docs/HOW_WE_BUILT_IT.md', import.meta.url), 'utf8'),
-  ]);
-  // The transmission decision is split between the documents screen and the
-  // state container; the guarantees below hold across both.
-  const page = `${container}\n${upload}`;
-
-  assert.match(page, /Enter fields without AI/u);
-  assert.match(page, /No selected file bytes leave this browser/u);
-  assert.match(page, /disabled=\{!ready \|\| !aiConsent\}/u);
-  assert.match(api, /export async function GET\(\)/u);
-  assert.match(page, /fetch\('\/api\/analyze', \{ headers: \{ Accept: 'application\/json' \}, cache: 'no-store', signal: request\.signal \}\)/u);
-  assert.match(page, /no selected file bytes were sent to the server or OpenAI/u);
-  assert.match(page, /name:\s*redactedFileName\(file, key\)/u);
-  assert.doesNotMatch(page, /name:\s*file\.name,\s*type:/u);
-  assert.match(page, /application_route_only/u);
-  assert.match(page, /OpenAI_not_contacted/u);
-  assert.match(page, /openai_attempted_unconfirmed/u);
-  assert.match(api, /responseStoredForRetrieval:\s*false/u);
-  assert.match(api, /abuse-monitoring retention/u);
-
-  const privacyClaims = `${page}\n${guide}\n${buildNotes}`;
-  assert.doesNotMatch(privacyClaims, /stores nothing upstream|request is not retained upstream/iu);
-  assert.match(privacyClaims, /OpenAI API data controls/iu);
-});
+// Packet privacy and transmission are tested by invoking the actual generators,
+ // the route and the browser, in workflow, extraction and Playwright tests.
 
 test('nonempty unreviewed fields cannot become findings even if confirmation keys are supplied', () => {
   const caseFile = cloneCase(cases['wrong-vehicle']);
