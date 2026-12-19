@@ -45,12 +45,31 @@ export const OFFICIAL_ECHALLAN_URL = 'https://echallan.parivahan.gov.in/index/ch
 export const CYBERCRIME_REPORT_URL = 'https://www.cybercrime.gov.in/';
 export const CYBERCRIME_SUSPECT_URL = 'https://www.cybercrime.gov.in/Webform/cyber_suspect.aspx';
 export const CHAKSHU_URL = 'https://sancharsaathi.gov.in/sfc/';
-export const CERT_IN_ECHALLAN_ADVISORY_URL = 'https://www.cert-in.org.in/s2cMainServlet?CACODE=CICA-2026-3492&pageid=PUBADV01';
-export const officialSafetyUrls = [OFFICIAL_ECHALLAN_URL, CYBERCRIME_REPORT_URL, CYBERCRIME_SUSPECT_URL, CHAKSHU_URL, CERT_IN_ECHALLAN_ADVISORY_URL] as const;
+export const CERT_IN_ECHALLAN_ADVISORY_URL =
+  'https://www.cert-in.org.in/s2cMainServlet?CACODE=CICA-2026-3492&pageid=PUBADV01';
+export const officialSafetyUrls = [
+  OFFICIAL_ECHALLAN_URL,
+  CYBERCRIME_REPORT_URL,
+  CYBERCRIME_SUSPECT_URL,
+  CHAKSHU_URL,
+  CERT_IN_ECHALLAN_ADVISORY_URL,
+] as const;
 
 const officialHosts = new Map<string, Bilingual>([
-  ['echallan.parivahan.gov.in', bi('Exact HTTPS hostname used by the national eChallan service.', 'राष्ट्रीय ई-चालान सेवा का असली HTTPS पता।')],
-  ['mparivahan.parivahan.gov.in', bi('Exact HTTPS hostname used by the official mParivahan service.', 'आधिकारिक mParivahan सेवा का असली HTTPS पता।')],
+  [
+    'echallan.parivahan.gov.in',
+    bi(
+      'Exact HTTPS hostname used by the national eChallan service.',
+      'राष्ट्रीय ई-चालान सेवा का असली HTTPS पता।',
+    ),
+  ],
+  [
+    'mparivahan.parivahan.gov.in',
+    bi(
+      'Exact HTTPS hostname used by the official mParivahan service.',
+      'आधिकारिक mParivahan सेवा का असली HTTPS पता।',
+    ),
+  ],
 ]);
 /**
  * `.gov.in` and `.nic.in` are registered only through the National Informatics
@@ -69,18 +88,90 @@ const governmentSuffixes = ['.gov.in', '.nic.in'];
  * labelling every handle personal or fraudulent. The closed suffix list keeps
  * ordinary email addresses out of this signal.
  */
-const upiHandles = ['upi', 'ybl', 'ibl', 'axl', 'apl', 'yapl', 'rapl', 'okaxis', 'oksbi', 'okicici', 'okhdfcbank', 'paytm', 'ptyes', 'ptaxis', 'pthdfc', 'ptsbi', 'axisbank', 'sbi', 'icici', 'hdfcbank', 'kotak', 'yesbank', 'jio', 'airtel', 'freecharge', 'waaxis', 'wahdfcbank', 'waicici', 'wasbi', 'barodampay', 'idfcbank', 'indus', 'federal', 'cnrb', 'boi', 'pnb', 'unionbank', 'iob', 'rbl', 'aubank', 'ikwik', 'amazonpay', 'slice', 'fam', 'naviaxis', 'superyes', 'abfspay'];
-const upiHandlePattern = new RegExp(`(?<![\\w.-])[a-z0-9][a-z0-9._-]{1,48}@(?:${upiHandles.join('|')})(?![\\w.-])`, 'giu');
+const upiHandles = [
+  'upi',
+  'ybl',
+  'ibl',
+  'axl',
+  'apl',
+  'yapl',
+  'rapl',
+  'okaxis',
+  'oksbi',
+  'okicici',
+  'okhdfcbank',
+  'paytm',
+  'ptyes',
+  'ptaxis',
+  'pthdfc',
+  'ptsbi',
+  'axisbank',
+  'sbi',
+  'icici',
+  'hdfcbank',
+  'kotak',
+  'yesbank',
+  'jio',
+  'airtel',
+  'freecharge',
+  'waaxis',
+  'wahdfcbank',
+  'waicici',
+  'wasbi',
+  'barodampay',
+  'idfcbank',
+  'indus',
+  'federal',
+  'cnrb',
+  'boi',
+  'pnb',
+  'unionbank',
+  'iob',
+  'rbl',
+  'aubank',
+  'ikwik',
+  'amazonpay',
+  'slice',
+  'fam',
+  'naviaxis',
+  'superyes',
+  'abfspay',
+];
+const upiHandlePattern = new RegExp(
+  `(?<![\\w.-])[a-z0-9][a-z0-9._-]{1,48}@(?:${upiHandles.join('|')})(?![\\w.-])`,
+  'giu',
+);
 
-const shortenerHosts = new Set(['bit.ly', 'tinyurl.com', 't.co', 'cutt.ly', 'rb.gy', 'shorturl.at', 'goo.gl', 'is.gd']);
-const impersonationWords = ['challan', 'echallan', 'parivahan', 'mparivahan', 'vahan', 'rto', 'trafficpolice', 'traffic-police'];
+const shortenerHosts = new Set([
+  'bit.ly',
+  'tinyurl.com',
+  't.co',
+  'cutt.ly',
+  'rb.gy',
+  'shorturl.at',
+  'goo.gl',
+  'is.gd',
+]);
+const impersonationWords = [
+  'challan',
+  'echallan',
+  'parivahan',
+  'mparivahan',
+  'vahan',
+  'rto',
+  'trafficpolice',
+  'traffic-police',
+];
 
 function stripTrailingPunctuation(value: string): string {
   return value.replace(/[),.;!?\]}>'”’]+$/u, '');
 }
 
 function extractDestinations(message: string): InspectedDestination[] {
-  const matches = message.match(/(?:https?:\/\/|www\.)[^\s<>{}\[\]"']+|(?<![@\w/.])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?![\w@])(?:\/[^\s<>{}\[\]"']*)?/giu) ?? [];
+  const matches =
+    message.match(
+      /(?:https?:\/\/|www\.)[^\s<>{}\[\]"']+|(?<![@\w/.])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?![\w@])(?::\d{1,5})?(?:\/[^\s<>{}\[\]"']*)?/giu,
+    ) ?? [];
   const seen = new Set<string>();
   const destinations: InspectedDestination[] = [];
 
@@ -91,22 +182,55 @@ function extractDestinations(message: string): InspectedDestination[] {
     try {
       const parsed = new URL(/^https?:\/\//iu.test(raw) ? raw : `https://${raw}`);
       const hostname = parsed.hostname.toLowerCase().replace(/\.$/, '');
-      const display = `${hostname}${parsed.pathname === '/' ? '' : parsed.pathname}`.slice(0, 96);
-      const looksOfficial = impersonationWords.some((word) => `${hostname}${parsed.pathname}`.toLowerCase().includes(word));
-      const isOfficial = parsed.protocol === 'https:' && officialHosts.has(hostname);
-      const isGovernment = !isOfficial && parsed.protocol === 'https:' && governmentSuffixes.some((suffix) => hostname.endsWith(suffix) && hostname.length > suffix.length);
+      const display = parsed.host;
+      const looksOfficial = impersonationWords.some((word) =>
+        `${hostname}${parsed.pathname}`.toLowerCase().includes(word),
+      );
+      // A scheme inferred solely for parsing does not establish a secure origin.
+      const plainHttps = /^https:\/\//iu.test(raw) && !parsed.username && !parsed.password && !parsed.port;
+      const isOfficial = plainHttps && officialHosts.has(hostname);
+      const isGovernment =
+        !isOfficial &&
+        plainHttps &&
+        governmentSuffixes.some((suffix) => hostname.endsWith(suffix) && hostname.length > suffix.length);
       destinations.push({
         raw,
         display,
         hostname,
-        classification: isOfficial ? 'official' : isGovernment ? 'government' : looksOfficial ? 'lookalike' : 'unverified',
-        explanation: isOfficial
-          ? officialHosts.get(hostname) ?? bi('Exact hostname on the recognised official transport-service allowlist.', 'मान्यता प्राप्त आधिकारिक परिवहन सेवा सूची में शामिल असली पता।')
+        classification: isOfficial
+          ? 'official'
           : isGovernment
-            ? bi('A government-controlled domain: .gov.in and .nic.in names are issued only through the National Informatics Centre. It is not on this checker’s exact allowlist, so type the address yourself rather than tapping the link.', 'सरकारी नियंत्रण वाला डोमेन: .gov.in और .nic.in नाम सिर्फ़ राष्ट्रीय सूचना-विज्ञान केंद्र से मिलते हैं। यह इस जाँचकर्ता की सटीक सूची में नहीं है, इसलिए लिंक दबाने के बजाय पता ख़ुद टाइप करें।')
-            : looksOfficial
-              ? bi('Uses transport or challan wording but is not a recognised official transport-service hostname.', 'परिवहन या चालान जैसे शब्द इस्तेमाल करता है, पर यह मान्यता प्राप्त आधिकारिक पता नहीं है।')
-              : bi('Not one of the official destinations recognised by this checker.', 'यह इस जाँचकर्ता की आधिकारिक सूची में शामिल पता नहीं है।'),
+            ? 'government'
+            : !plainHttps && officialHosts.has(hostname)
+              ? 'unverified'
+              : looksOfficial
+                ? 'lookalike'
+                : 'unverified',
+        explanation: isOfficial
+          ? (officialHosts.get(hostname) ??
+            bi(
+              'Exact hostname on the recognised official transport-service allowlist.',
+              'मान्यता प्राप्त आधिकारिक परिवहन सेवा सूची में शामिल असली पता।',
+            ))
+          : !plainHttps && officialHosts.has(hostname)
+            ? bi(
+                'This address lacks an explicit, standard HTTPS origin. Open the official service separately.',
+                'इस पते में स्पष्ट और मानक HTTPS मूल नहीं है। आधिकारिक सेवा अलग से खोलें।',
+              )
+            : isGovernment
+              ? bi(
+                  'The host has a government domain suffix. This cannot verify the sender or the requested action. Open the service independently.',
+                  'पते का अंत सरकारी डोमेन से होता है। इससे भेजने वाले या अनुरोध की पुष्टि नहीं होती। सेवा अलग से खोलें।',
+                )
+              : looksOfficial
+                ? bi(
+                    'Uses transport or challan wording but is not a recognised official transport-service hostname.',
+                    'परिवहन या चालान जैसे शब्द इस्तेमाल करता है, पर यह मान्यता प्राप्त आधिकारिक पता नहीं है।',
+                  )
+                : bi(
+                    'Not one of the official destinations recognised by this checker.',
+                    'यह इस जाँचकर्ता की आधिकारिक सूची में शामिल पता नहीं है।',
+                  ),
       });
     } catch {
       // Malformed text is not rendered as a destination. Other message signals still apply.
@@ -124,7 +248,10 @@ export function inspectChallanMessage(input: ScamInput): ScamAssessment {
   const destinations = extractDestinations(message);
   const signals: ScamSignal[] = [];
 
-  if (input.channel === 'whatsapp' && /\b(?:challan|e-?challan|rto|parivahan|traffic police)\b|चालान|परिवहन|यातायात|आरटीओ/iu.test(message)) {
+  if (
+    input.channel === 'whatsapp' &&
+    /\b(?:challan|e-?challan|rto|parivahan|traffic police)\b|चालान|परिवहन|यातायात|आरटीओ/iu.test(message)
+  ) {
     addSignal(signals, {
       id: 'whatsapp-challan',
       severity: 'caution',
@@ -136,7 +263,11 @@ export function inspectChallanMessage(input: ScamInput): ScamAssessment {
     });
   }
 
-  if (/\.apk\b|android\s+(?:package|app)|install\s+(?:this|the)\s+app|unknown\s+sources?|ऐप\s*(?:इंस्टॉल|डाउनलोड)|इंस्टॉल\s*कर|डाउनलोड\s*कर|अनजान\s*स्रोत/iu.test(message)) {
+  if (
+    /\.apk\b|android\s+(?:package|app)|install\s+(?:this|the)\s+app|unknown\s+sources?|ऐप\s*(?:इंस्टॉल|डाउनलोड)|इंस्टॉल\s*कर|डाउनलोड\s*कर|अनजान\s*स्रोत/iu.test(
+      message,
+    )
+  ) {
     addSignal(signals, {
       id: 'apk',
       severity: 'critical',
@@ -147,7 +278,11 @@ export function inspectChallanMessage(input: ScamInput): ScamAssessment {
       ),
     });
   }
-  if (/\b(?:otp|one[- ]time password|upi pin|pin number|cvv|card number|netbanking password|bank password|share screen)\b|ओटीपी|यूपीआई\s*पिन|पिन\s*(?:नंबर|बताइए|बताएं|बताएँ)|सीवीवी|कार्ड\s*नंबर|पासवर्ड|स्क्रीन\s*शेयर/iu.test(message)) {
+  if (
+    /\b(?:otp|one[- ]time password|upi pin|pin number|cvv|card number|netbanking password|bank password|share screen)\b|ओटीपी|यूपीआई\s*पिन|पिन\s*(?:नंबर|बताइए|बताएं|बताएँ)|सीवीवी|कार्ड\s*नंबर|पासवर्ड|स्क्रीन\s*शेयर/iu.test(
+      message,
+    )
+  ) {
     addSignal(signals, {
       id: 'credentials',
       severity: 'critical',
@@ -158,7 +293,11 @@ export function inspectChallanMessage(input: ScamInput): ScamAssessment {
       ),
     });
   }
-  if (/\b(?:anydesk|teamviewer|quicksupport|remote access|screen sharing)\b|रिमोट\s*(?:एक्सेस|कंट्रोल)/iu.test(message)) {
+  if (
+    /\b(?:anydesk|teamviewer|quicksupport|remote access|screen sharing)\b|रिमोट\s*(?:एक्सेस|कंट्रोल)/iu.test(
+      message,
+    )
+  ) {
     addSignal(signals, {
       id: 'remote-access',
       severity: 'critical',
@@ -169,7 +308,11 @@ export function inspectChallanMessage(input: ScamInput): ScamAssessment {
       ),
     });
   }
-  if (/\b(?:pay now|pay immediately|payment link|scan (?:this )?qr|send (?:the )?money|upi id|phonepe|paytm|google pay|gpay)\b|₹\s?\d|अभी\s*भुगतान|भुगतान\s*लिंक|पैसे\s*(?:भेज|जमा)|क्यूआर\s*स्कैन|यूपीआई\s*आईडी/iu.test(message)) {
+  if (
+    /\b(?:pay now|pay immediately|payment link|scan (?:this )?qr|send (?:the )?money|upi id|phonepe|paytm|google pay|gpay)\b|₹\s?\d|अभी\s*भुगतान|भुगतान\s*लिंक|पैसे\s*(?:भेज|जमा)|क्यूआर\s*स्कैन|यूपीआई\s*आईडी/iu.test(
+      message,
+    )
+  ) {
     addSignal(signals, {
       id: 'direct-payment',
       severity: 'caution',
@@ -192,7 +335,11 @@ export function inspectChallanMessage(input: ScamInput): ScamAssessment {
       ),
     });
   }
-  if (/\b(?:arrest|warrant|license (?:will be )?(?:blocked|suspended|cancelled)|vehicle (?:will be )?seized|final warning|within \d+ (?:minutes?|hours?)|pay today|immediately|urgent)\b|गिरफ़्तार|गिरफ्तार|वारंट|लाइसेंस\s*(?:रद्द|निलंबित|ब्लॉक)|वाहन\s*ज़ब्त|वाहन\s*जब्त|अंतिम\s*चेतावनी|आज\s*ही|तुरंत|जल्दी\s*कर/iu.test(message)) {
+  if (
+    /\b(?:arrest|warrant|license (?:will be )?(?:blocked|suspended|cancelled)|vehicle (?:will be )?seized|final warning|within \d+ (?:minutes?|hours?)|pay today|immediately|urgent)\b|गिरफ़्तार|गिरफ्तार|वारंट|लाइसेंस\s*(?:रद्द|निलंबित|ब्लॉक)|वाहन\s*ज़ब्त|वाहन\s*जब्त|अंतिम\s*चेतावनी|आज\s*ही|तुरंत|जल्दी\s*कर/iu.test(
+      message,
+    )
+  ) {
     addSignal(signals, {
       id: 'threat',
       severity: 'caution',
@@ -221,7 +368,7 @@ export function inspectChallanMessage(input: ScamInput): ScamAssessment {
         severity: 'caution',
         title: bi('Unverified destination', 'अपुष्ट पता'),
         detail: bi(
-          `${destination.hostname} is outside the small official allowlist used by this checker. That does not prove fraud; verify through an independently opened government service.`,
+          `${destination.hostname} could not be verified as a standard official address. Open a known government service yourself.`,
           `${destination.hostname} इस जाँचकर्ता की छोटी आधिकारिक सूची से बाहर है। इससे धोखाधड़ी साबित नहीं होती; सरकारी सेवा अलग से खोलकर जाँचें।`,
         ),
       });
@@ -231,10 +378,13 @@ export function inspectChallanMessage(input: ScamInput): ScamAssessment {
         id: `http-${destination.hostname}`,
         severity: 'caution',
         title: bi('Unencrypted link', 'बिना सुरक्षा वाला लिंक'),
-        detail: bi(`${destination.hostname} uses HTTP rather than HTTPS.`, `${destination.hostname} HTTPS के बजाय HTTP इस्तेमाल करता है।`),
+        detail: bi(
+          `${destination.hostname} uses HTTP rather than HTTPS.`,
+          `${destination.hostname} HTTPS के बजाय HTTP इस्तेमाल करता है।`,
+        ),
       });
     }
-    if (destination.hostname.startsWith('xn--')) {
+    if (destination.hostname.split('.').some((part) => part.startsWith('xn--'))) {
       addSignal(signals, {
         id: `punycode-${destination.hostname}`,
         severity: 'critical',
@@ -338,7 +488,8 @@ export function inspectChallanMessage(input: ScamInput): ScamAssessment {
 
   const critical = signals.filter((signal) => signal.severity === 'critical').length;
   const exposed = input.installed || input.grantedPermissions || input.paid || input.sharedCredentials;
-  const outcome: ScamOutcome = critical > 0 || signals.length >= 3 ? 'danger' : signals.length > 0 ? 'suspicious' : 'unverified';
+  const outcome: ScamOutcome =
+    critical > 0 || signals.length >= 3 ? 'danger' : signals.length > 0 ? 'suspicious' : 'unverified';
   const track: ScamTrack = exposed ? 'emergency' : outcome === 'unverified' ? 'verify' : 'report-attempt';
 
   if (outcome === 'danger') {
@@ -353,13 +504,13 @@ export function inspectChallanMessage(input: ScamInput): ScamAssessment {
         : bi('Stop. Do not pay, install, or reply.', 'रुकें। भुगतान न करें, कुछ इंस्टॉल न करें, जवाब न दें।'),
       explanation: exposed
         ? bi(
-          'Use the ordered response plan below. Speed matters after a financial transfer or device compromise.',
-          'नीचे दी गई क्रमवार योजना अपनाएँ। पैसा जाने या फ़ोन प्रभावित होने के बाद तेज़ी बहुत मायने रखती है।',
-        )
+            'Use the ordered response plan below. Speed matters after a financial transfer or device compromise.',
+            'नीचे दी गई क्रमवार योजना अपनाएँ। पैसा जाने या फ़ोन प्रभावित होने के बाद तेज़ी बहुत मायने रखती है।',
+          )
         : bi(
-          'One or more patterns match current government warnings about eChallan impersonation. This is risk triage, not a legal finding.',
-          'एक या अधिक पैटर्न ई-चालान की नकल पर मौजूदा सरकारी चेतावनियों से मेल खाते हैं। यह जोखिम की छँटाई है, कोई क़ानूनी निष्कर्ष नहीं।',
-        ),
+            'One or more patterns match current government warnings about eChallan impersonation. This is risk triage, not a legal finding.',
+            'एक या अधिक पैटर्न ई-चालान की नकल पर मौजूदा सरकारी चेतावनियों से मेल खाते हैं। यह जोखिम की छँटाई है, कोई क़ानूनी निष्कर्ष नहीं।',
+          ),
       signals,
       destinations,
     };
@@ -400,38 +551,92 @@ export function inspectChallanMessage(input: ScamInput): ScamAssessment {
 export function responseSteps(input: ScamInput): Bilingual[] {
   if (input.installed || input.grantedPermissions) {
     return [
-      bi('Disconnect the affected phone from mobile data and Wi-Fi. Do not enter another password, PIN, or OTP on it.', 'प्रभावित फ़ोन का मोबाइल डेटा और Wi-Fi बंद करें। उस पर कोई और पासवर्ड, PIN या OTP न डालें।'),
-      bi('From a different, trusted device, call 1930, contact your bank or payment provider, and preserve the sender, APK name, permissions, alerts, and timestamps.', 'किसी दूसरे भरोसेमंद फ़ोन से 1930 पर कॉल करें, बैंक या भुगतान सेवा से संपर्क करें, और भेजने वाला, APK नाम, अनुमतियाँ, अलर्ट तथा समय सुरक्षित रखें।'),
-      bi('On the disconnected phone, uninstall the suspicious app in Settings. Turn off Install unknown apps, unknown Accessibility services, and any VPN it added.', 'इंटरनेट से कटे फ़ोन पर Settings में संदिग्ध ऐप हटाएँ। Install unknown apps, अनजान Accessibility सेवा और उसके जोड़े VPN को बंद करें।'),
-      bi('Run Google Play Protect or a trusted mobile security scan, install Android security updates, and check bank statements for unauthorised activity.', 'Google Play Protect या भरोसेमंद मोबाइल सुरक्षा स्कैन चलाएँ, Android सुरक्षा अपडेट लगाएँ, और बैंक स्टेटमेंट में अनजान गतिविधि देखें।'),
-      bi('From the clean device, change affected passwords and UPI PINs. Report at cybercrime.gov.in and do not resume mobile banking until the phone is clean.', 'सुरक्षित फ़ोन से प्रभावित पासवर्ड और UPI PIN बदलें। cybercrime.gov.in पर शिकायत करें और फ़ोन सुरक्षित होने तक मोबाइल बैंकिंग दोबारा शुरू न करें।'),
+      bi(
+        'Disconnect the affected phone from mobile data and Wi-Fi. Do not enter another password, PIN, or OTP on it.',
+        'प्रभावित फ़ोन का मोबाइल डेटा और Wi-Fi बंद करें। उस पर कोई और पासवर्ड, PIN या OTP न डालें।',
+      ),
+      bi(
+        'From a different, trusted device, call 1930, contact your bank or payment provider, and preserve the sender, APK name, permissions, alerts, and timestamps.',
+        'किसी दूसरे भरोसेमंद फ़ोन से 1930 पर कॉल करें, बैंक या भुगतान सेवा से संपर्क करें, और भेजने वाला, APK नाम, अनुमतियाँ, अलर्ट तथा समय सुरक्षित रखें।',
+      ),
+      bi(
+        'On the disconnected phone, uninstall the suspicious app in Settings. Turn off Install unknown apps, unknown Accessibility services, and any VPN it added.',
+        'इंटरनेट से कटे फ़ोन पर Settings में संदिग्ध ऐप हटाएँ। Install unknown apps, अनजान Accessibility सेवा और उसके जोड़े VPN को बंद करें।',
+      ),
+      bi(
+        'Run Google Play Protect or a trusted mobile security scan, install Android security updates, and check bank statements for unauthorised activity.',
+        'Google Play Protect या भरोसेमंद मोबाइल सुरक्षा स्कैन चलाएँ, Android सुरक्षा अपडेट लगाएँ, और बैंक स्टेटमेंट में अनजान गतिविधि देखें।',
+      ),
+      bi(
+        'From the clean device, change affected passwords and UPI PINs. Report at cybercrime.gov.in and do not resume mobile banking until the phone is clean.',
+        'सुरक्षित फ़ोन से प्रभावित पासवर्ड और UPI PIN बदलें। cybercrime.gov.in पर शिकायत करें और फ़ोन सुरक्षित होने तक मोबाइल बैंकिंग दोबारा शुरू न करें।',
+      ),
     ];
   }
   if (input.paid || input.sharedCredentials) {
     return [
-      bi('Call 1930 immediately. Fast reporting can help financial institutions act on the transfer.', 'तुरंत 1930 पर कॉल करें। जल्दी शिकायत करने से बैंक लेन-देन पर कार्रवाई कर सकते हैं।'),
-      bi('Contact the bank, card issuer, wallet, or UPI provider using a trusted number and secure affected accounts.', 'भरोसेमंद नंबर से बैंक, कार्ड कंपनी, वॉलेट या UPI सेवा से संपर्क करें और प्रभावित खाते सुरक्षित करें।'),
-      bi('Preserve the transaction ID, amount, time, sender details, message screenshots, and any acknowledgement.', 'लेन-देन आईडी, राशि, समय, भेजने वाले का विवरण, संदेश के स्क्रीनशॉट और कोई भी रसीद सुरक्षित रखें।'),
-      bi('Complete the complaint at cybercrime.gov.in. Do not negotiate with or warn the sender.', 'cybercrime.gov.in पर शिकायत पूरी करें। भेजने वाले से बातचीत या उसे सचेत न करें।'),
+      bi(
+        'Call 1930 immediately. Fast reporting can help financial institutions act on the transfer.',
+        'तुरंत 1930 पर कॉल करें। जल्दी शिकायत करने से बैंक लेन-देन पर कार्रवाई कर सकते हैं।',
+      ),
+      bi(
+        'Contact the bank, card issuer, wallet, or UPI provider using a trusted number and secure affected accounts.',
+        'भरोसेमंद नंबर से बैंक, कार्ड कंपनी, वॉलेट या UPI सेवा से संपर्क करें और प्रभावित खाते सुरक्षित करें।',
+      ),
+      bi(
+        'Preserve the transaction ID, amount, time, sender details, message screenshots, and any acknowledgement.',
+        'लेन-देन आईडी, राशि, समय, भेजने वाले का विवरण, संदेश के स्क्रीनशॉट और कोई भी रसीद सुरक्षित रखें।',
+      ),
+      bi(
+        'Complete the complaint at cybercrime.gov.in. Do not negotiate with or warn the sender.',
+        'cybercrime.gov.in पर शिकायत पूरी करें। भेजने वाले से बातचीत या उसे सचेत न करें।',
+      ),
     ];
   }
   if (input.downloaded) {
     return [
-      bi('Do not open the downloaded file or approve an installation. Note the filename and sender, then remove the file from Downloads.', 'डाउनलोड की गई फ़ाइल न खोलें और इंस्टॉल की अनुमति न दें। फ़ाइल नाम और भेजने वाला लिख लें, फिर Downloads से फ़ाइल हटा दें।'),
-      bi('Keep Install unknown apps disabled and run Google Play Protect or a trusted mobile security scan.', 'Install unknown apps बंद रखें और Google Play Protect या भरोसेमंद मोबाइल सुरक्षा स्कैन चलाएँ।'),
-      bi('Independently check the official eChallan service and report the suspicious communication through Chakshu or I4C.', 'आधिकारिक ई-चालान सेवा पर अलग से जाँचें और संदिग्ध संदेश की शिकायत Chakshu या I4C पर करें।'),
+      bi(
+        'Do not open the downloaded file or approve an installation. Note the filename and sender, then remove the file from Downloads.',
+        'डाउनलोड की गई फ़ाइल न खोलें और इंस्टॉल की अनुमति न दें। फ़ाइल नाम और भेजने वाला लिख लें, फिर Downloads से फ़ाइल हटा दें।',
+      ),
+      bi(
+        'Keep Install unknown apps disabled and run Google Play Protect or a trusted mobile security scan.',
+        'Install unknown apps बंद रखें और Google Play Protect या भरोसेमंद मोबाइल सुरक्षा स्कैन चलाएँ।',
+      ),
+      bi(
+        'Independently check the official eChallan service and report the suspicious communication through Chakshu or I4C.',
+        'आधिकारिक ई-चालान सेवा पर अलग से जाँचें और संदिग्ध संदेश की शिकायत Chakshu या I4C पर करें।',
+      ),
     ];
   }
   if (input.clicked) {
     return [
-      bi('Close the page. Do not enter credentials, approve a notification, install a file, or make a payment.', 'पेज बंद करें। कोई जानकारी न भरें, कोई सूचना स्वीकार न करें, कोई फ़ाइल इंस्टॉल न करें, भुगतान न करें।'),
-      bi('Independently type the official eChallan address and search for the challan there.', 'आधिकारिक ई-चालान पता ख़ुद टाइप करें और वहीं चालान खोजें।'),
-      bi('Preserve the original message and report the suspicious destination through Chakshu or I4C if it was impersonating eChallan.', 'मूल संदेश सुरक्षित रखें और अगर वह ई-चालान की नकल कर रहा था तो संदिग्ध पते की शिकायत Chakshu या I4C को करें।'),
+      bi(
+        'Close the page. Do not enter credentials, approve a notification, install a file, or make a payment.',
+        'पेज बंद करें। कोई जानकारी न भरें, कोई सूचना स्वीकार न करें, कोई फ़ाइल इंस्टॉल न करें, भुगतान न करें।',
+      ),
+      bi(
+        'Independently type the official eChallan address and search for the challan there.',
+        'आधिकारिक ई-चालान पता ख़ुद टाइप करें और वहीं चालान खोजें।',
+      ),
+      bi(
+        'Preserve the original message and report the suspicious destination through Chakshu or I4C if it was impersonating eChallan.',
+        'मूल संदेश सुरक्षित रखें और अगर वह ई-चालान की नकल कर रहा था तो संदिग्ध पते की शिकायत Chakshu या I4C को करें।',
+      ),
     ];
   }
   return [
-    bi('Do not reply, call the supplied number, scan its QR code, install its attachment, or follow its payment link.', 'जवाब न दें, दिए गए नंबर पर कॉल न करें, उसका QR स्कैन न करें, उसकी फ़ाइल इंस्टॉल न करें, उसका भुगतान लिंक न खोलें।'),
-    bi('Independently open the official eChallan service and check whether a matching challan exists.', 'आधिकारिक ई-चालान सेवा अलग से खोलें और देखें कि वैसा कोई चालान है भी या नहीं।'),
-    bi('Preserve the original message. Report the sender or destination to I4C when it appears to impersonate a public service.', 'मूल संदेश सुरक्षित रखें। अगर वह किसी सरकारी सेवा की नकल कर रहा हो तो भेजने वाले या पते की शिकायत I4C को करें।'),
+    bi(
+      'Do not reply, call the supplied number, scan its QR code, install its attachment, or follow its payment link.',
+      'जवाब न दें, दिए गए नंबर पर कॉल न करें, उसका QR स्कैन न करें, उसकी फ़ाइल इंस्टॉल न करें, उसका भुगतान लिंक न खोलें।',
+    ),
+    bi(
+      'Independently open the official eChallan service and check whether a matching challan exists.',
+      'आधिकारिक ई-चालान सेवा अलग से खोलें और देखें कि वैसा कोई चालान है भी या नहीं।',
+    ),
+    bi(
+      'Preserve the original message. Report the sender or destination to I4C when it appears to impersonate a public service.',
+      'मूल संदेश सुरक्षित रखें। अगर वह किसी सरकारी सेवा की नकल कर रहा हो तो भेजने वाले या पते की शिकायत I4C को करें।',
+    ),
   ];
 }

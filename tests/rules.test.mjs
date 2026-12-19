@@ -640,3 +640,14 @@ test('Scam Shield flags a UPI handle for verification without claiming ownership
   const email = inspectChallanMessage({ ...quiet, message: 'Contact helpdesk@example.com for details' });
   assert.ok(!email.signals.some((signal) => signal.id === 'upi-handle'));
 });
+
+test('only plain HTTPS origins receive a known-host label and paths stay private', () => {
+  const inspect = (message) => inspectChallanMessage({message, channel:'sms'}).destinations[0];
+  const origin = 'echallan.parivahan.gov.in';
+  for(const address of [origin, 'https://'+origin+':8443', 'https://demo@'+origin+'/private', origin+':8080']) {
+    assert.equal(inspect(address).classification,'unverified',address);
+  }
+  const known = inspect('https://'+origin+'/private/1234?ref=567');
+  assert.equal(known.classification,'official');
+  assert.equal(known.display, origin);
+});
