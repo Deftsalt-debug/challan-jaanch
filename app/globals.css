@@ -170,8 +170,8 @@
   --color-info-line: var(--info-line);
   --color-on-accent: var(--on-accent);
   --color-panel: var(--panel);
-  --font-sans: var(--font-geist-sans), system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: 'Public Sans Variable', 'Noto Sans Devanagari Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  --font-mono: 'SFMono-Regular', Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /*
