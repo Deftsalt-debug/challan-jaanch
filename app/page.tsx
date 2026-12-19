@@ -242,7 +242,7 @@ export default function HomePage() {
       ]);
       if (request.signal.aborted) return;
       setFileHashes(Object.fromEntries(hashes));
-      const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ documents }), signal: request.signal });
+      const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: aiConsent, documents }), signal: request.signal });
       const result = await response.json() as { extraction?: LiveExtraction; message?: string; code?: string };
       if (request.signal.aborted) return;
       if (response.ok && result.extraction) {

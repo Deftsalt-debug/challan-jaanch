@@ -24,7 +24,7 @@ function confirmDecisive(caseFile) {
 }
 
 function mockImage(name) {
-  return { name, type: 'image/png', data: 'data:image/png;base64,AA==' };
+  return { name, type: 'image/png', data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' };
 }
 
 test('clear vehicle mismatch produces two packet-ready findings', () => {
@@ -175,7 +175,7 @@ test('live extraction endpoint rejects structurally invalid model output', async
   globalThis.fetch = async () => new Response(JSON.stringify({ output_text: JSON.stringify({ challanNumber: null, issueDate: '2026-02-30', recordPlate: null, photoPlate: null, rcPlate: null, photoFamily: 'Unknown', rcFamily: 'Unknown', occurredAt: null, location: null, offence: null, amount: null, notes: [] }) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   try {
     const { POST } = await import('../app/api/analyze/route.ts');
-    const response = await POST(new Request('http://localhost/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ documents: [mockImage('challan.png'), mockImage('vehicle.png')] }) }));
+    const response = await POST(new Request('http://localhost/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: true, documents: [mockImage('challan.png'), mockImage('vehicle.png')] }) }));
     const body = await response.json();
     assert.equal(response.status, 502);
     assert.equal(body.code, 'INVALID_EXTRACTION');
