@@ -252,8 +252,8 @@ export function UploadScreen({
                     )
                   : t(
                       language,
-                      'Works with no files at all. Continue with these files in this tab.',
-                      'बिना किसी फ़ाइल के भी चलता है। इन फ़ाइलों के साथ इसी टैब में आगे बढ़ें।',
+                      'Type the details directly. No files required.',
+                      'विवरण ख़ुद भरें। किसी फ़ाइल की ज़रूरत नहीं है।',
                     )}
               </p>
             </div>

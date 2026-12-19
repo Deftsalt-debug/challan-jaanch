@@ -226,7 +226,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .sticky-bar { position: sticky; bottom: 0; z-index: 30; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
 
 /* Progress steps the citizen has already completed are links back to them. */
-.progress-step { display: block; min-height: 44px; width: 100%; text-align: left; border-radius: 6px; padding: 0; background: none; border: 0; }
+.progress-step { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; min-height: 44px; width: 100%; text-align: left; border-radius: 6px; padding: 0; background: none; border: 0; }
 button.progress-step:hover .progress-bar { background: var(--accent-strong); }
 button.progress-step:hover .progress-label { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
