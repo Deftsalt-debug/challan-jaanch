@@ -80,6 +80,21 @@ test('a missing common plate is not presented as agreement', () => {
   assert.equal(assess().outcome, 'unable');
 });
 
+test('a different vehicle record cannot justify a class-only allegation', () => {
+  const { byKey, assess } = sample();
+  byKey.rcPlate.value = 'ZZ00CJ1239';
+  assert.notEqual(byKey.photoFamily.value, byKey.rcFamily.value);
+  assert.equal(assess().outcome, 'unable');
+  assert.equal(canMakePacket(assess()), false);
+});
+
+test('a clear family discrepancy still stands when all three plates agree', () => {
+  const { byKey, assess } = sample();
+  byKey.photoPlate.value = byKey.rcPlate.value;
+  assert.deepEqual(assess().findings.map(finding => finding.id), ['F-CLASS-01']);
+  assert.equal(canMakePacket(assess()), true);
+});
+
 test('only supported findings individually eligible for a packet can leave review', () => {
   const { assess, confirmed } = sample();
   const assessment = assess();

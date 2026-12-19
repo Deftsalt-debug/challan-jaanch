@@ -408,7 +408,19 @@ export function assessCase(caseFile: DemoCase, confirmed: Set<string>): Assessme
   const recordPlate = normaliseRegistration(byKey.recordPlate.value);
   const visiblePlate = normaliseRegistration(photoPlate.value);
   const rcPlate = normaliseRegistration(byKey.rcPlate.value);
-  const plateConflict = recordPlate === rcPlate && visiblePlate !== rcPlate;
+  // A class mismatch only means something if the supplied vehicle record
+  // belongs to the registration cited by the notice.
+  if (recordPlate !== rcPlate) {
+    return {
+      outcome: 'unable',
+      eyebrow: bi('Check the originals', 'मूल रिकॉर्ड जाँचें'),
+      headline: bi('The challan and the vehicle record disagree.', 'चालान और वाहन रिकॉर्ड के नंबर अलग हैं।'),
+      explanation: bi('There is no common registration to compare against the photo.', 'फोटो से मिलाने के लिए दोनों रिकॉर्ड में एक जैसा नंबर नहीं है।'),
+      findings: [], counterChecks: [],
+      nextBestEvidence: bi('Check the notice and registration certificate belong together.', 'जाँचें कि चालान और पंजीकरण प्रमाणपत्र एक ही वाहन के हैं।'),
+    };
+  }
+  const plateConflict = visiblePlate !== rcPlate;
   const familySourcesClear = byKey.photoFamily.value !== 'Unknown'
     && byKey.rcFamily.value !== 'Unknown'
     && byKey.photoFamily.clarity === 'clear' && byKey.rcFamily.clarity === 'clear';
@@ -476,16 +488,6 @@ export function assessCase(caseFile: DemoCase, confirmed: Set<string>): Assessme
     });
   }
 
-  if (!findings.length && recordPlate !== rcPlate) {
-    return {
-      outcome: 'unable',
-      eyebrow: bi('Check the originals', 'मूल रिकॉर्ड जाँचें'),
-      headline: bi('The challan and the vehicle record disagree.', 'चालान और वाहन रिकॉर्ड के नंबर अलग हैं।'),
-      explanation: bi('There is no common registration to compare against the photo.', 'फोटो से मिलाने के लिए दोनों रिकॉर्ड में एक जैसा नंबर नहीं है।'),
-      findings: [], counterChecks: [],
-      nextBestEvidence: bi('Check the notice and registration certificate belong together.', 'जाँचें कि चालान और पंजीकरण प्रमाणपत्र एक ही वाहन के हैं।'),
-    };
-  }
   if (!findings.length) return noGroundAssessment();
   return {
     outcome: 'supported',
