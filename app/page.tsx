@@ -14,6 +14,7 @@ import {
   DemoCase,
   ManualCaseKind,
   assessCase,
+  canConfirm,
   buildManualCase,
   cases,
   cloneCase,
@@ -324,7 +325,7 @@ export default function HomePage() {
 
   const toggleConfirmation = (key: string) => setConfirmed((current) => {
     const fact = caseFile.facts.find((entry) => entry.key === key);
-    if (!fact?.value.trim() || fact.clarity === 'unreviewed') return current;
+    if (!fact || !canConfirm(fact)) return current;
     const next = new Set(current);
     if (next.has(key)) next.delete(key); else next.add(key);
     return next;
@@ -447,7 +448,7 @@ export default function HomePage() {
       pdf.setTextColor(17, 20, 24); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10); pdf.text('RULE CLOCK', 16, y); y += 7;
       pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5);
       pdf.text(validDate ? `Rule-based safety date: ${formatDate(deadlineFor(caseFile).date)} — 45 calendar days from issuance.` : 'A safety date could not be calculated from the confirmed fields.', 16, y); y += 5;
-      pdf.text('Source: CMVR Rule 167, G.S.R. 48(E), effective 20 January 2026. Verify state procedure and the official portal.', 16, y); y += 12;
+      pdf.text('Source: CMVR Rule 167, G.S.R. 48(E), published 21 January 2026. Verify state procedure and the official portal.', 16, y); y += 12;
       pdf.setDrawColor(201, 207, 216); pdf.line(16, y, 194, y); y += 8;
       pdf.setFont('helvetica', 'bold'); pdf.text('PROCESSING & PRIVACY', 16, y); y += 7;
       pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8);

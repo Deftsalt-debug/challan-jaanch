@@ -37,7 +37,7 @@ export function DeadlineCard({ caseFile, language }: { caseFile: DemoCase; langu
         </div>
         <Chip tone={deadline.status === 'passed' ? 'bad' : deadline.status === 'today' ? 'warn' : 'accent'}>{chip}</Chip>
       </div>
-      <p className="help mt-3">{t(language, '45 calendar days from issuance under CMVR Rule 167, G.S.R. 48(E), effective 20 Jan 2026. State procedure and the official portal must still be checked.', 'CMVR नियम 167, G.S.R. 48(E), प्रभावी 20 जनवरी 2026 के तहत जारी होने से 45 कैलेंडर दिन। राज्य की प्रक्रिया और आधिकारिक पोर्टल फिर भी जाँचना ज़रूरी है।')}</p>
+      <p className="help mt-3">{t(language, '45 calendar days from issuance under CMVR Rule 167, G.S.R. 48(E), published 21 Jan 2026. State procedure and the official portal must still be checked.', 'CMVR नियम 167, G.S.R. 48(E), प्रकाशित 21 जनवरी 2026 के तहत जारी होने से 45 कैलेंडर दिन। राज्य की प्रक्रिया और आधिकारिक पोर्टल फिर भी जाँचना ज़रूरी है।')}</p>
       <a href="https://egazette.gov.in/WriteReadData/2026/269493.pdf" target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-accent underline underline-offset-4">{t(language, 'Open the controlling Gazette ↗', 'संबंधित राजपत्र खोलें ↗')}</a>
     </div>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { CaseFact, DemoCase, RULE_167_EFFECTIVE_FROM, deadlineFor, formatDate, ruleClockApplies, vehicleFamilyLabel } from '../../lib/cases';
+import { canConfirm, factLimit, factProblem, indiaDate, CaseFact, DemoCase, RULE_167_EFFECTIVE_FROM, deadlineFor, formatDate, ruleClockApplies, vehicleFamilyLabel } from '../../lib/cases';
 import { Language, pick, t } from '../../lib/i18n';
 import { EvidenceWorkbench } from '../EvidenceWorkbench';
 import { Callout, Chip, cx } from '../ui';
@@ -17,7 +17,7 @@ function clarityLabel(clarity: CaseFact['clarity'], language: Language) {
 function FactRow({ fact, language, confirmed, selected, manual, onSelect, onChange, onClarity, onConfirm }: { fact: CaseFact; language: Language; confirmed: boolean; selected: boolean; manual: boolean; onSelect: () => void; onChange: (value: string) => void; onClarity: (clear: boolean) => void; onConfirm: () => void }) {
   const isFamily = fact.key === 'photoFamily' || fact.key === 'rcFamily';
   const sourceClear = fact.clarity === 'clear';
-  const canConfirm = Boolean(fact.value.trim()) && fact.clarity !== 'unreviewed';
+  const problem = fact.value ? factProblem(fact) : null;
   return (
     <div onClick={onSelect} className={cx('rounded-[var(--radius)] border bg-surface p-4 transition sm:p-5', selected ? 'border-accent shadow-[0_0_0_3px_var(--accent-soft)]' : confirmed ? 'border-good-line' : 'border-line')}>
       <div className="flex flex-wrap items-center gap-2">
@@ -31,9 +31,9 @@ function FactRow({ fact, language, confirmed, selected, manual, onSelect, onChan
           {vehicleFamilyOptions.map((option) => <option key={option} value={option}>{vehicleFamilyLabel(option, language)}</option>)}
         </select>
       ) : (
-        <input id={`fact-${fact.key}`} value={fact.value} onChange={(event) => onChange(event.target.value)} onFocus={onSelect} className="field field-mono mt-3" aria-describedby={`help-${fact.key}`} autoComplete="off" spellCheck={false} />
+        <input maxLength={factLimit(fact.key)} aria-invalid={!!problem} id={`fact-${fact.key}`} value={fact.value} onChange={(event) => onChange(event.target.value)} onFocus={onSelect} className="field field-mono mt-3" aria-describedby={`help-${fact.key}`} autoComplete="off" spellCheck={false} />
       )}
-      <p id={`help-${fact.key}`} className="help mt-2">{pick(language, fact.help)}</p>
+      <p id={`help-${fact.key}`} className={cx('help mt-2', problem && 'text-bad')} aria-live="polite">{pick(language, problem ?? fact.help)}</p>
       {fact.alternatives?.[0] && <p className="mt-2 text-sm font-semibold text-warn">{t(language, 'Alternative reading', 'दूसरा संभावित पाठ')}: <span className="mono">{fact.alternatives[0].value}</span></p>}
 
       <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
@@ -46,7 +46,7 @@ function FactRow({ fact, language, confirmed, selected, manual, onSelect, onChan
             </div>
           </fieldset>
         ) : <span />}
-        <button type="button" disabled={!canConfirm} aria-pressed={confirmed} onClick={(event) => { event.stopPropagation(); onConfirm(); }} className={cx('btn shrink-0', confirmed ? 'btn-primary' : 'btn-secondary')}>{confirmed ? `✓ ${t(language, 'Confirmed', 'पुष्ट')}` : t(language, 'Confirm this value', 'यह मान पुष्ट करें')}</button>
+        <button type="button" disabled={!canConfirm(fact)} aria-pressed={confirmed} onClick={(event) => { event.stopPropagation(); onConfirm(); }} className={cx('btn shrink-0', confirmed ? 'btn-primary' : 'btn-secondary')}>{confirmed ? `✓ ${t(language, 'Confirmed', 'पुष्ट')}` : t(language, 'Confirm this value', 'यह मान पुष्ट करें')}</button>
       </div>
     </div>
   );
@@ -65,20 +65,22 @@ function CaseDetailsCard({ caseFile, language, onDetail }: { caseFile: DemoCase;
         {!duplicate && (
           <div>
             <label htmlFor="case-challan-number" className="label">{t(language, 'Challan number', 'चालान नंबर')}</label>
-            <input id="case-challan-number" value={caseFile.challanNumber} onChange={(event) => onDetail('challanNumber', event.target.value)} className="field field-mono mt-1.5" placeholder={t(language, 'As printed on the challan', 'जैसा चालान पर छपा है')} autoComplete="off" spellCheck={false} />
+            <input maxLength={96} id="case-challan-number" value={caseFile.challanNumber} onChange={(event) => onDetail('challanNumber', event.target.value)} className="field field-mono mt-1.5" placeholder={t(language, 'As printed on the challan', 'जैसा चालान पर छपा है')} autoComplete="off" spellCheck={false} />
           </div>
         )}
         <div>
           <label htmlFor="case-issue-date" className="label">{duplicate ? t(language, 'Issue date of the first challan', 'पहले चालान की जारी तारीख़') : t(language, 'Issue date', 'जारी तारीख़')}</label>
-          <input id="case-issue-date" type="date" value={caseFile.issueDate} onChange={(event) => onDetail('issueDate', event.target.value)} className="field mt-1.5" aria-describedby="case-issue-date-help" />
+          <input id="case-issue-date" type="date" max={indiaDate()} value={caseFile.issueDate} onChange={(event) => onDetail('issueDate', event.target.value)} className="field mt-1.5" aria-describedby="case-issue-date-help" />
         </div>
       </div>
       <p id="case-issue-date-help" className={cx('help mt-3', clock && 'font-semibold text-ink')}>
         {clock
-          ? t(language, `Rule 167 safety date: ${formatDate(clock.date, language)} · ${clock.status === 'open' ? `${clock.daysLeft} days left` : clock.status === 'today' ? 'due today' : 'date passed'}.`, `नियम 167 सुरक्षित तारीख़: ${formatDate(clock.date, language)} · ${clock.status === 'open' ? `${clock.daysLeft} दिन बाकी` : clock.status === 'today' ? 'आज अंतिम दिन' : 'तारीख़ बीत चुकी'}।`)
+          ? t(language, `Rule 167 estimate · ${formatDate(clock.date, language)} · ${clock.status === 'open' ? `${clock.daysLeft} days left` : clock.status === 'today' ? 'due today' : 'date passed'}.`, `नियम 167 सुरक्षित तारीख़: ${formatDate(clock.date, language)} · ${clock.status === 'open' ? `${clock.daysLeft} दिन बाकी` : clock.status === 'today' ? 'आज अंतिम दिन' : 'तारीख़ बीत चुकी'}।`)
+          : caseFile.issueDate > indiaDate()
+            ? t(language, 'The issue date is in the future. Check the printed date.', 'जारी करने की तारीख़ भविष्य की है। छपी तारीख़ जाँचें।')
           : caseFile.issueDate
             ? t(language, `The 45-day clock is calculated only for challans issued on or after ${formatDate(RULE_167_EFFECTIVE_FROM, language)}. Check the official portal for the applicable window.`, `45 दिन की घड़ी सिर्फ़ ${formatDate(RULE_167_EFFECTIVE_FROM, language)} या उसके बाद जारी चालानों के लिए बनती है। लागू अवधि आधिकारिक पोर्टल पर देखें।`)
-            : t(language, 'Add the issue date printed on the challan to see the 45-day pay-or-contest safety date.', '45 दिन की भुगतान-या-आपत्ति सुरक्षित तारीख़ देखने के लिए चालान पर छपी जारी तारीख़ भरें।')}
+            : t(language, 'Add the issue date printed on the challan to see the 45-day estimate. Check the portal for your deadline.', '45 दिन की भुगतान-या-आपत्ति सुरक्षित तारीख़ देखने के लिए चालान पर छपी जारी तारीख़ भरें।')}
       </p>
     </div>
   );
@@ -121,7 +123,7 @@ interface ReviewScreenProps {
 
 export function ReviewScreen({ caseFile, language, confirmed, selectedKey, notice, files, onSelect, onChange, onClarity, onConfirm, onDetail, onCompare }: ReviewScreenProps) {
   const decisive = caseFile.facts.filter((fact) => fact.decisive);
-  const confirmedCount = decisive.filter((fact) => confirmed.has(fact.key)).length;
+  const confirmedCount = decisive.filter((fact) => confirmed.has(fact.key) && canConfirm(fact)).length;
   const ready = confirmedCount === decisive.length;
   const cannotDecide = [
     t(language, 'Whether the challan is legally valid', 'चालान क़ानूनी रूप से वैध है या नहीं'),

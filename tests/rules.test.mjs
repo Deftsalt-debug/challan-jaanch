@@ -623,9 +623,10 @@ test('AI-extracted values still start unreviewed and an invalid date is dropped'
 });
 
 test('the Rule 167 clock applies from its gazetted date and nowhere earlier', () => {
-  assert.equal(RULE_167_EFFECTIVE_FROM, '2026-01-20');
+  assert.equal(RULE_167_EFFECTIVE_FROM, '2026-01-21');
   assert.equal(ruleClockApplies('2026-01-19'), false);
-  assert.equal(ruleClockApplies('2026-01-20'), true);
+  assert.equal(ruleClockApplies('2026-01-20'), false);
+  assert.equal(ruleClockApplies('2026-01-21', new Date('2026-01-20T18:30:00Z')), true);
   assert.equal(ruleClockApplies(''), false);
   assert.equal(ruleClockApplies('2026-02-30'), false);
 });

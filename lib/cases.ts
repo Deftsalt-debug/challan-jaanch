@@ -232,20 +232,21 @@ export function cloneCase(source: DemoCase): DemoCase {
 }
 
 export function maskIdentifier(value: string): string {
-  const identifier = value.trim();
-  if (identifier.length < 6) return '••••';
-  return `${identifier.slice(0, 2)}••••${identifier.slice(-4)}`;
+  const identifier = Array.from(value.trim());
+  // Never expose the entire value, including when separators pad a short code.
+  if (identifier.filter(char => /[\p{L}\p{N}]/u.test(char)).length < 10) return '••••';
+  return `${identifier.slice(0, 2).join('')}••••${identifier.slice(-4).join('')}`;
 }
 
 /** Masks every challan and registration identifier that can appear in prose. */
 export function redactCaseText(value: string, caseFile: DemoCase): string {
   const identifiers = [
-    caseFile.challanNumber,
-    ...caseFile.facts.filter((fact) => fact.key.toLowerCase().includes('plate')).map((fact) => fact.value),
-  ].filter(Boolean);
+    ...caseFile.challanNumber.split(' / '),
+    ...caseFile.facts.filter((fact) => /plate|^challan[AB]$/iu.test(fact.key)).map((fact) => fact.value),
+  ].filter(entry => entry.trim());
   return [...new Set(identifiers)]
     .sort((left, right) => right.length - left.length)
-    .reduce((text, identifier) => text.replaceAll(identifier, maskIdentifier(identifier)), value);
+    .reduce((text, identifier) => text.replaceAll(identifier, () => maskIdentifier(identifier)), value);
 }
 
 /** Trims and case-folds a typed identifier without touching its characters. */
@@ -257,6 +258,49 @@ export function normaliseRegistration(value: string): string {
   return value.normalize('NFKC').toUpperCase().replace(/[\s-]/g, '');
 }
 
+const plateKeys = ['recordPlate', 'photoPlate', 'rcPlate'];
+const classKeys = ['photoFamily', 'rcFamily'];
+const duplicateKeys = ['challanA', 'challanB', 'captureA', 'captureB', 'eventA', 'eventB'];
+
+export function factLimit(key: string): number {
+  if (plateKeys.includes(key)) return 32;
+  return key.startsWith('event') ? 180 : 96;
+}
+
+/** Basic input checks only. We do not certify a vehicle registration format. */
+export function factProblem(fact: CaseFact): Bilingual | null {
+  const value = fact.value.normalize('NFKC').trim();
+  if (!value) return bi('Enter the value shown in the record.', 'रिकॉर्ड में दिख रहा मान भरें।');
+  if (fact.value.length > factLimit(fact.key) || /[\p{Cc}\p{Cf}]/u.test(value)) {
+    return bi('Check the length and remove hidden characters.', 'लंबाई जाँचें और छिपे हुए अक्षर हटाएँ।');
+  }
+  if (plateKeys.includes(fact.key)) {
+    if (!/^[A-Z0-9 -]+$/iu.test(value) || !/[0-9]/u.test(value)) {
+      return bi('Use the registration as printed, with letters, digits, spaces or hyphens. Include its digits.',
+        'पंजीकरण जैसा छपा है वैसा भरें। अंग्रेज़ी अक्षर, अंक, खाली जगह या हाइफ़न इस्तेमाल करें। अंक ज़रूर भरें।');
+    }
+  } else if (fact.key.startsWith('event') &&
+    (!/\p{N}{1,2}:\p{N}{2}/u.test(value) || !/\p{N}/u.test(value.replace(/\p{N}{1,2}:\p{N}{2}(?::\p{N}{2})?/u, '')) ||
+      !/\p{L}|[·,|]\s*\p{N}+\s*[·,|]/u.test(value))) {
+    return bi('Include the time, camera or location code, and amount. For example, 18:07 · CAM-44 · ₹500.',
+      'समय, कैमरा या स्थान कोड और राशि भरें। उदाहरण के लिए 18:07 · CAM-44 · ₹500।');
+  } else if (classKeys.includes(fact.key) && !Object.hasOwn(vehicleFamilies, fact.value)) {
+    return bi('Choose a listed vehicle type.', 'सूची से वाहन का प्रकार चुनें।');
+  } else if (!/[\p{L}\p{N}]/u.test(value)) {
+    return bi('Include the identifying letters or numbers.', 'पहचान वाले अक्षर या अंक भरें।');
+  }
+  return null;
+}
+
+export function canConfirm(fact: CaseFact): boolean {
+  return (fact.clarity === 'clear' || fact.clarity === 'unclear') && !factProblem(fact);
+}
+
+export function canMakePacket(assessment: Assessment): boolean {
+  return assessment.outcome === 'supported' && assessment.findings.length > 0 &&
+    assessment.findings.every(finding => finding.packetEligible);
+}
+
 function allConfirmed(keys: string[], confirmed: Set<string>): boolean {
   return keys.every((key) => confirmed.has(key));
 }
@@ -264,7 +308,9 @@ function allConfirmed(keys: string[], confirmed: Set<string>): boolean {
 export function assessCase(caseFile: DemoCase, confirmed: Set<string>): Assessment {
   const byKey = Object.fromEntries(caseFile.facts.map((fact) => [fact.key, fact]));
 
-  if (caseFile.facts.some((fact) => fact.decisive && (!fact.value.trim() || fact.clarity === 'unreviewed'))) {
+  const required = caseFile.kind === 'duplicate-event' ? duplicateKeys : [...plateKeys, ...classKeys];
+  if (Object.keys(byKey).length !== caseFile.facts.length ||
+      required.some(key => !byKey[key]?.decisive || !canConfirm(byKey[key]))) {
     return pendingAssessment(bi(
       'Review each decisive value and its source clarity before comparing.',
       'तुलना से पहले हर निर्णायक मान और उसके स्रोत की स्पष्टता जाँचें।',
@@ -272,12 +318,22 @@ export function assessCase(caseFile: DemoCase, confirmed: Set<string>): Assessme
   }
 
   if (caseFile.kind === 'duplicate-event') {
-    const keys = ['challanA', 'challanB', 'captureA', 'captureB', 'eventA', 'eventB'];
+    const keys = duplicateKeys;
     if (!allConfirmed(keys, confirmed)) {
       return pendingAssessment(bi(
         'Confirm all six decisive fields before comparing the records.',
         'रिकॉर्ड मिलाने से पहले छहों निर्णायक फ़ील्ड पुष्ट करें।',
       ));
+    }
+    if (keys.some(key => byKey[key].clarity !== 'clear' || byKey[key].alternatives?.length)) {
+      return {
+        outcome: 'unable',
+        eyebrow: bi('Check the originals', 'मूल रिकॉर्ड जाँचें'),
+        headline: bi('The two records cannot be matched reliably.', 'दोनों रिकॉर्ड का भरोसेमंद मिलान नहीं हो सकता।'),
+        explanation: bi('One or more required identifiers or event details are unclear.', 'ज़रूरी पहचान या घटना का कोई विवरण साफ़ नहीं है।'),
+        findings: [], counterChecks: [],
+        nextBestEvidence: bi('Compare the complete notices and their original capture details.', 'दोनों पूरे चालान और उनके मूल कैप्चर विवरण मिलाएँ।'),
+      };
     }
     const same = (left: string, right: string) => normaliseIdentifier(left) === normaliseIdentifier(right);
     const exactDuplicate = !same(byKey.challanA.value, byKey.challanB.value) && same(byKey.captureA.value, byKey.captureB.value) && same(byKey.eventA.value, byKey.eventB.value);
@@ -315,8 +371,6 @@ export function assessCase(caseFile: DemoCase, confirmed: Set<string>): Assessme
     return noGroundAssessment();
   }
 
-  const plateKeys = ['recordPlate', 'photoPlate', 'rcPlate'];
-  const classKeys = ['photoFamily', 'rcFamily'];
   if (!allConfirmed([...plateKeys, ...classKeys], confirmed)) {
     return pendingAssessment(bi(
       'Confirm the five decisive facts before the comparison runs.',
@@ -325,7 +379,7 @@ export function assessCase(caseFile: DemoCase, confirmed: Set<string>): Assessme
   }
 
   const photoPlate = byKey.photoPlate;
-  if (plateKeys.some((key) => byKey[key].clarity !== 'clear') || photoPlate.alternatives?.length) {
+  if (plateKeys.some((key) => byKey[key].clarity !== 'clear' || byKey[key].alternatives?.length)) {
     const alternate = photoPlate.alternatives?.[0]?.value;
     return {
       outcome: 'unable',
@@ -422,6 +476,16 @@ export function assessCase(caseFile: DemoCase, confirmed: Set<string>): Assessme
     });
   }
 
+  if (!findings.length && recordPlate !== rcPlate) {
+    return {
+      outcome: 'unable',
+      eyebrow: bi('Check the originals', 'मूल रिकॉर्ड जाँचें'),
+      headline: bi('The challan and the vehicle record disagree.', 'चालान और वाहन रिकॉर्ड के नंबर अलग हैं।'),
+      explanation: bi('There is no common registration to compare against the photo.', 'फोटो से मिलाने के लिए दोनों रिकॉर्ड में एक जैसा नंबर नहीं है।'),
+      findings: [], counterChecks: [],
+      nextBestEvidence: bi('Check the notice and registration certificate belong together.', 'जाँचें कि चालान और पंजीकरण प्रमाणपत्र एक ही वाहन के हैं।'),
+    };
+  }
   if (!findings.length) return noGroundAssessment();
   return {
     outcome: 'supported',
@@ -436,7 +500,7 @@ export function assessCase(caseFile: DemoCase, confirmed: Set<string>): Assessme
     findings,
     counterChecks: [
       plateConflict
-        ? { label: bi('Confusable character ruled out', 'भ्रम पैदा करने वाला अक्षर ख़ारिज'), result: 'resolved', explanation: bi('The visible plate was treated as clear only after the citizen confirmed it against the supplied source.', 'दिख रहे नंबर को तभी साफ़ माना गया जब नागरिक ने उसे दिए गए स्रोत से मिलाकर पुष्ट किया।') }
+        ? { label: bi('Plate readings compared as entered', 'दर्ज किए गए नंबरों की तुलना'), result: 'resolved', explanation: bi('The visible plate was treated as clear only after the citizen confirmed it against the supplied source.', 'दिख रहे नंबर को तभी साफ़ माना गया जब नागरिक ने उसे दिए गए स्रोत से मिलाकर पुष्ट किया।') }
         : { label: bi('Plate contradiction used', 'नंबर का विरोधाभास इस्तेमाल हुआ'), result: 'not-applicable', explanation: bi('No registration-mark finding is included in this result.', 'इस नतीजे में पंजीकरण नंबर का कोई निष्कर्ष शामिल नहीं है।') },
       familyConflict
         ? { label: bi('Vehicle classes are comparable', 'वाहन श्रेणियाँ तुलना योग्य हैं'), result: 'resolved', explanation: bi(`The confirmed broad families — ${byKey.photoFamily.value} and ${byKey.rcFamily.value} — are different.`, `पुष्ट मोटे प्रकार — ${vehicleFamilyHindi(byKey.photoFamily.value)} और ${vehicleFamilyHindi(byKey.rcFamily.value)} — अलग हैं।`) }
@@ -508,7 +572,7 @@ function noGroundAssessment(): Assessment {
   return {
     outcome: 'none',
     eyebrow: bi('No objective ground found', 'कोई वस्तुनिष्ठ आधार नहीं मिला'),
-    headline: bi('The confirmed fields do not conflict.', 'पुष्ट किए गए फ़ील्ड में कोई अंतर नहीं है।'),
+    headline: bi('These checks found no supported mismatch.', 'इन जाँचों में बेमेल की पुष्टि नहीं हुई।'),
     explanation: bi(
       'This does not mean the challan is valid. It only means this tool found no supported objective mismatch in the supplied fields.',
       'इसका मतलब यह नहीं कि चालान सही है। इसका मतलब सिर्फ़ इतना है कि दिए गए फ़ील्ड में इस टूल को कोई प्रमाणित बेमेल नहीं मिला।',
@@ -528,17 +592,21 @@ function noGroundAssessment(): Assessment {
  * calculated for issue dates on or after it. Every screen that shows the clock
  * asks this one function rather than repeating the date.
  */
-export const RULE_167_EFFECTIVE_FROM = '2026-01-20';
+export const RULE_167_EFFECTIVE_FROM = '2026-01-21';
 export const RULE_167_WINDOW_DAYS = 45;
 
-export function ruleClockApplies(issueDate: string): boolean {
-  return isValidIsoDate(issueDate) && issueDate >= RULE_167_EFFECTIVE_FROM;
+/** Asia/Kolkata has a fixed UTC+05:30 offset throughout this rule window. */
+export function indiaDate(now = new Date()): string {
+  return new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+}
+
+export function ruleClockApplies(issueDate: string, now = new Date()): boolean {
+  return isValidIsoDate(issueDate) && issueDate >= RULE_167_EFFECTIVE_FROM && issueDate <= indiaDate(now);
 }
 
 export function addCalendarDays(date: string, days: number): string {
   if (!isValidIsoDate(date)) throw new Error('Expected a valid YYYY-MM-DD calendar date.');
-  const [year, month, day] = date.split('-').map(Number);
-  const value = new Date(Date.UTC(year, month - 1, day));
+  const value = new Date(`${date}T00:00:00.000Z`);
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 }
@@ -551,25 +619,13 @@ export function isValidIsoDate(date: string): boolean {
 
 export function formatDate(date: string, language: Language = 'en'): string {
   if (!isValidIsoDate(date)) return language === 'hi' ? 'तारीख़ पुष्ट नहीं' : 'Date not confirmed';
-  const [year, month, day] = date.split('-').map(Number);
-  return new Intl.DateTimeFormat(localeTag[language], { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(Date.UTC(year, month - 1, day)));
+  return new Intl.DateTimeFormat(localeTag[language], { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(`${date}T00:00:00.000Z`));
 }
 
 export function deadlineFor(caseFile: DemoCase, today = new Date()): { date: string; daysLeft: number; status: 'open' | 'today' | 'passed' } {
   const date = addCalendarDays(caseFile.issueDate, RULE_167_WINDOW_DAYS);
-  const [year, month, day] = date.split('-').map(Number);
-  const deadline = Date.UTC(year, month - 1, day);
-  // The rule is a calendar-day clock for an Indian public service. Using the
-  // UTC date makes the status one day late between midnight and 05:30 IST.
-  const indiaParts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Kolkata',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(today).filter((part) => part.type !== 'literal').map((part) => [part.type, Number(part.value)]),
-  ) as Record<'year' | 'month' | 'day', number>;
-  const now = Date.UTC(indiaParts.year, indiaParts.month - 1, indiaParts.day);
+  const deadline = Date.parse(date);
+  const now = Date.parse(indiaDate(today));
   const daysLeft = Math.ceil((deadline - now) / 86_400_000);
   return { date, daysLeft, status: daysLeft > 0 ? 'open' : daysLeft === 0 ? 'today' : 'passed' };
 }
