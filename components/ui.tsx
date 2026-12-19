@@ -48,16 +48,3 @@ export function Segmented<T extends string>({ value, options, onChange, label, c
     </div>
   );
 }
-
-export function SectionHeading({ eyebrow, title, lede, action }: { eyebrow?: string; title: string; lede?: string; action?: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h1 className="h1 mt-1">{title}</h1>
-        {lede && <p className="lede mt-3 max-w-2xl">{lede}</p>}
-      </div>
-      {action && <div className="shrink-0">{action}</div>}
-    </div>
-  );
-}

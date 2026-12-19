@@ -1,146 +1,53 @@
 @import 'tailwindcss';
 
-/*
- * Declare the source roots explicitly. Tailwind's automatic content detection
- * silently found nothing in this project's build setup, which produced a
- * stylesheet with zero utilities. Keep this list in step with any new
- * directory that contains class names.
- */
+@import './landing.css';
 @source '../app';
 @source '../components';
 @source '../lib';
 
-/* ---------------------------------------------------------------------------
- * Design tokens. One accent, quiet neutrals, and four semantic tones that map
- * onto the product's four kinds of statement: supported, caution, danger and
- * information. Nothing here imitates a government palette.
- * ------------------------------------------------------------------------- */
 :root {
-  --bg: #f3f5f8;
-  --surface: #ffffff;
-  --surface-2: #f8f9fb;
-  --surface-3: #eef0f3;
-  --ink: #17253c;
-  --ink-2: #4b5462;
-  --ink-3: #626e7e;
-  --line: #e3e6eb;
-  --line-strong: #c9cfd8;
-  --accent: #244d82;
-  --accent-strong: #193a65;
-  --accent-soft: #eaf0f8;
-  --accent-line: #b9cbe2;
-  --good: #16743f;
-  --good-soft: #e6f4ea;
-  --good-line: #b6ddc4;
-  --warn: #8a5a00;
-  --warn-soft: #fff5da;
-  --warn-line: #ecd28d;
-  --bad: #b3261e;
-  --bad-soft: #fdecea;
-  --bad-line: #f0b7b1;
-  --info: #0f5f78;
-  --info-soft: #e5f2f7;
-  --info-line: #b3d5e2;
-  --radius: 10px;
-  --radius-sm: 7px;
-  --shadow: 0 2px 6px rgba(23, 37, 60, 0.035);
-  /* Text on a filled accent or status surface, callout body text, and the
-   * always-dark panel. Separate tokens because in the dark theme `--ink` is a
-   * light colour and can no longer double as a dark background. */
-  --on-accent: #ffffff;
-  --good-ink: #1b4d32;
-  --warn-ink: #5f4200;
-  --bad-ink: #7d1d17;
-  --info-ink: #1f4b5b;
-  --accent-ink: #1e3a7a;
-  --panel: #17253c;
-  --panel-line: transparent;
-  --badge: #17253c;
-  color-scheme: light;
+  color-scheme: light dark;
+  --bg: light-dark(#f8f7f1,#101d1c);
+  --surface: light-dark(#fffefa,#192827);
+  --surface-2: light-dark(#f2f4ee,#1f312f);
+  --surface-3: light-dark(#e6eae3,#283c39);
+  --ink: light-dark(#172f30,#f5f6ed);
+  --ink-2: light-dark(#435957,#c5d3cd);
+  --ink-3: light-dark(#5b6b68,#a5b9b3);
+  --line: light-dark(#d8ded5,#334946);
+  --line-strong: light-dark(#a0afa9,#627d77);
+  --accent: light-dark(#006655,#78dfc3);
+  --accent-strong: light-dark(#004a40,#abf2dd);
+  --accent-soft: light-dark(#e4f3ed,#183b32);
+  --accent-line: light-dark(#9cc6b8,#3f7364);
+  --accent-ink: light-dark(#12483d,#b8f2e2);
+  --on-accent: light-dark(#fff,#092722);
+  --good: light-dark(#176742,#8ee0ae);
+  --good-soft: light-dark(#eaf5ec,#1b352a);
+  --good-line: light-dark(#b2d8bc,#345d44);
+  --good-ink: light-dark(#1b4d32,#baecd0);
+  --warn: light-dark(#7e4c06,#efbe73);
+  --warn-soft: light-dark(#fff4da,#332810);
+  --warn-line: light-dark(#e6c883,#745e30);
+  --warn-ink: light-dark(#633d04,#f6dfa6);
+  --bad: light-dark(#a43720,#ffac92);
+  --bad-soft: light-dark(#fceee7,#42241e);
+  --bad-line: light-dark(#f2b7a6,#834533);
+  --bad-ink: light-dark(#792813,#fcd0c4);
+  --info: light-dark(#155e72,#88d4e7);
+  --info-soft: light-dark(#e9f4f5,#123039);
+  --info-line: light-dark(#afd1d7,#286170);
+  --info-ink: light-dark(#1a4954,#bee9f1);
+  --panel: light-dark(#123c39,#0b1c1a);
+  --panel-line: light-dark(transparent,#3a554e);
+  --badge: light-dark(#173f3c,#315750);
+  --radius: 13px;
+  --radius-sm: 8px;
+  --shadow: 0 2px 5px rgb(14 35 29 / .035);
+  --display: 'Newsreader Variable', 'Noto Sans Devanagari Variable', Georgia, serif;
 }
-
-/*
- * Dark theme. Follows the system unless the citizen picks a theme in the
- * footer, which sets data-theme on <html>. The two blocks must stay identical.
- */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #0e1520;
-    --surface: #161f2e;
-    --surface-2: #1b2637;
-    --surface-3: #243146;
-    --ink: #e9eef6;
-    --ink-2: #b7c1d0;
-    --ink-3: #93a0b3;
-    --line: #2a364a;
-    --line-strong: #3d4c64;
-    --accent: #8db5f2;
-    --accent-strong: #b3cffa;
-    --accent-soft: #1b2c47;
-    --accent-line: #35527d;
-    --on-accent: #0e1520;
-    --good: #63d193;
-    --good-soft: #112e1f;
-    --good-line: #1f5b3a;
-    --good-ink: #b9ecd0;
-    --warn: #e8bc5a;
-    --warn-soft: #30260c;
-    --warn-line: #6a5417;
-    --warn-ink: #f3dfa6;
-    --bad: #f38f87;
-    --bad-soft: #391614;
-    --bad-line: #7b2f2a;
-    --bad-ink: #fac9c4;
-    --info: #6fc6de;
-    --info-soft: #0f2b35;
-    --info-line: #20566a;
-    --info-ink: #bfe6f1;
-    --accent-ink: #c9dcf8;
-    --panel: #0a1019;
-    --panel-line: #2a364a;
-    --badge: #34445c;
-    --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-    color-scheme: dark;
-  }
-}
-:root[data-theme='dark'] {
-  --bg: #0e1520;
-  --surface: #161f2e;
-  --surface-2: #1b2637;
-  --surface-3: #243146;
-  --ink: #e9eef6;
-  --ink-2: #b7c1d0;
-  --ink-3: #93a0b3;
-  --line: #2a364a;
-  --line-strong: #3d4c64;
-  --accent: #8db5f2;
-  --accent-strong: #b3cffa;
-  --accent-soft: #1b2c47;
-  --accent-line: #35527d;
-  --on-accent: #0e1520;
-  --good: #63d193;
-  --good-soft: #112e1f;
-  --good-line: #1f5b3a;
-  --good-ink: #b9ecd0;
-  --warn: #e8bc5a;
-  --warn-soft: #30260c;
-  --warn-line: #6a5417;
-  --warn-ink: #f3dfa6;
-  --bad: #f38f87;
-  --bad-soft: #391614;
-  --bad-line: #7b2f2a;
-  --bad-ink: #fac9c4;
-  --info: #6fc6de;
-  --info-soft: #0f2b35;
-  --info-line: #20566a;
-  --info-ink: #bfe6f1;
-  --accent-ink: #c9dcf8;
-  --panel: #0a1019;
-  --panel-line: #2a364a;
-  --badge: #34445c;
-  --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  color-scheme: dark;
-}
+:root[data-theme='dark'] { color-scheme: dark; }
+:root[data-theme='light'] { color-scheme: light; }
 
 @theme inline {
   --color-bg: var(--bg);
@@ -181,7 +88,8 @@
  */
 @layer base {
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-block: 8.5rem 5rem; }
+:lang(hi) { letter-spacing: normal; }
 html:has(dialog[open]) { overflow: hidden; }
 body {
   margin: 0;
@@ -209,17 +117,16 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
  * on Tailwind resolving custom names inside @apply.
  * ------------------------------------------------------------------------- */
 @layer components {
-.container-x { margin-inline: auto; width: 100%; max-width: 1120px; padding-inline: 1rem; }
+.container-x { margin-inline: auto; width: 100%; max-width: 1200px; padding-inline: 1rem; }
 @media (min-width: 640px) { .container-x { padding-inline: 1.5rem; } }
 
-.h1 { font-size: clamp(1.9rem, 1.4rem + 2vw, 2.75rem); line-height: 1.16; font-weight: 700; letter-spacing: -0.035em; text-wrap: balance; }
-.h2 { font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.75rem); line-height: 1.25; font-weight: 700; letter-spacing: -0.025em; text-wrap: balance; }
+.h1 { font-family: var(--display); font-size: clamp(2.1rem, 1.48rem + 2.25vw, 3.35rem); line-height: 1.08; font-weight: 560; letter-spacing: -0.035em; text-wrap: balance; }
+.h2 { font-family: var(--display); font-size: clamp(1.55rem, 1.25rem + 1vw, 2rem); line-height: 1.1; font-weight: 590; letter-spacing: -0.025em; text-wrap: balance; }
+.h1:lang(hi), .h2:lang(hi) { line-height: 1.4; letter-spacing: normal; font-size: clamp(1.65rem, 2.5vw, 2.4rem); }
 .h3 { font-size: 1.0625rem; line-height: 1.4; font-weight: 700; }
-.lede { font-size: 1.0625rem; line-height: 1.6; color: var(--ink-2); }
+.lede { font-size: 1rem; line-height: 1.6; color: var(--ink-2); }
 @media (min-width: 640px) { .lede { font-size: 1.125rem; } }
 .eyebrow { font-size: 0.875rem; font-weight: 600; color: var(--accent); margin: 0; }
-.muted { color: var(--ink-2); }
-.faint { color: var(--ink-3); }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .card-flat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -237,7 +144,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   text-decoration: none;
 }
 .btn:active:not(:disabled) { transform: translateY(1px); }
-.btn:disabled { opacity: 0.45; }
+.btn:disabled { color: var(--ink-3); background: var(--surface-3); border-color: var(--line); }
+.btn:focus-visible, .card-dark a:focus-visible { box-shadow: 0 0 0 3px var(--surface); }
 .btn-primary { background: var(--accent); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { background: var(--accent-strong); }
 .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
@@ -246,8 +154,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .btn-ghost:hover:not(:disabled) { background: var(--accent-soft); }
 .btn-danger { background: var(--bad); color: var(--on-accent); }
 .btn-danger:hover:not(:disabled) { filter: brightness(0.94); }
-.btn-inverse { background: #fff; color: #17253c; }
-.btn-inverse:hover:not(:disabled) { background: #e6eaf0; }
+.btn-inverse { background: #fff; color: #133631; }
+.btn-inverse:hover:not(:disabled) { background: #e6f0eb; }
 .btn-outline-inverse { background: transparent; color: #fff; border-color: rgba(255,255,255,0.35); }
 .btn-outline-inverse:hover:not(:disabled) { background: rgba(255,255,255,0.1); }
 .btn-lg { min-height: 3.25rem; padding: 0.875rem 1.375rem; font-size: 1.0625rem; }
@@ -279,7 +187,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .callout-warn { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn-ink); }
 .callout-bad { background: var(--bad-soft); border-color: var(--bad-line); color: var(--bad-ink); }
 
-.segmented { display: inline-flex; gap: 0.25rem; padding: 0.25rem; border-radius: 12px; background: var(--surface-3); border: 1px solid var(--line); max-width: 100%; }
+.segmented { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.25rem; border-radius: 12px; background: var(--surface-3); border: 1px solid var(--line); max-width: 100%; }
 .segmented > button { border-radius: 9px; padding: 0.5rem 0.875rem; font-size: 0.875rem; font-weight: 600; color: var(--ink-2); white-space: nowrap; transition: background-color .15s, color .15s; }
 .segmented > button:hover { color: var(--ink); }
 .segmented > button[aria-selected='true'], .segmented > button[aria-pressed='true'], .segmented > button[aria-checked='true'] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(17,20,24,.18); }
@@ -310,7 +218,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .sticky-bar { position: sticky; bottom: 0; z-index: 30; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
 
 /* Progress steps the citizen has already completed are links back to them. */
-.progress-step { display: block; width: 100%; text-align: left; border-radius: 6px; padding: 0; background: none; border: 0; }
+.progress-step { display: block; min-height: 44px; width: 100%; text-align: left; border-radius: 6px; padding: 0; background: none; border: 0; }
 button.progress-step:hover .progress-bar { background: var(--accent-strong); }
 button.progress-step:hover .progress-label { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -323,7 +231,7 @@ button.progress-step:hover .progress-label { color: var(--ink); text-decoration:
   max-width: none; max-height: none; background: transparent; color: inherit; overflow: hidden;
 }
 .modal[open] { display: flex; }
-.modal::backdrop { background: rgba(23, 37, 60, 0.5); backdrop-filter: blur(4px); animation: fade-in .2s ease-out both; }
+.modal::backdrop { background: rgb(13 43 40 / 0.55); backdrop-filter: blur(4px); animation: fade-in .2s ease-out both; }
 .modal-drawer { align-items: flex-end; justify-content: flex-end; }
 .modal-sheet { align-items: flex-end; justify-content: center; }
 .modal-center { align-items: center; justify-content: center; padding: 1rem; }

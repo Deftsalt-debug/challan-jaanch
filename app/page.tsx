@@ -177,6 +177,7 @@ export default function HomePage() {
     // Back restores the caller through the same eligibility checks as any pop.
     window.history.back();
   };
+  const spokenGuide = guideText(stage, language, assessment?.outcome);
   const changing = pending?.kind === 'change';
   return (
     <>
@@ -189,7 +190,7 @@ export default function HomePage() {
         onDelete={stage === 'scam' ? closeScam : reset}
         onHelp={() => setGuideOpen(true)}
         onStep={navigate}
-        guideText={guideText(stage, language, assessment?.outcome)}
+        guideText={spokenGuide}
       >
         {stage === 'home' && (
           <>
@@ -275,7 +276,12 @@ export default function HomePage() {
           />
         )}
       </Shell>
-      <HowItWorksDrawer open={guideOpen} language={language} onClose={() => setGuideOpen(false)} />
+      <HowItWorksDrawer
+        guideText={spokenGuide}
+        open={guideOpen}
+        language={language}
+        onClose={() => setGuideOpen(false)}
+      />
       <ConfirmDialog
         open={!!pending}
         title={
