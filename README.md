@@ -10,7 +10,7 @@ Use Node 24 and npm. No account, key or files are needed.
 
 ```sh
 npm ci
-npm run dev -- -H 127.0.0.1 -p 3000
+npm run dev
 ```
 
 Open [localhost:3000](http://127.0.0.1:3000). Choose **Try the demo** and compare the final digits. Check each required value, then run the comparison. The blurry photo example shows when the app withholds a finding. Use the header to switch between English and Hindi.
