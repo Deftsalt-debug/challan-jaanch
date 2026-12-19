@@ -31,7 +31,7 @@ jobs:
       - run: npm run test:browser
 
   submission:
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -50,3 +50,11 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - run: npm run check:video -- --original archived/submission/challan-jaanch-submission.mp4
+      - name: Check the macOS production tools and decode the archived movie
+        run: |
+          zsh -n submission/video-production/build-silent-demo.sh
+          for file in submission/video-production/*.swift; do
+            swiftc -typecheck -warnings-as-errors "$file"
+          done
+          swift submission/video-production/extract-frame.swift archived/submission/challan-jaanch-submission.mp4 5 "$RUNNER_TEMP/preview.png"
+          test -s "$RUNNER_TEMP/preview.png"

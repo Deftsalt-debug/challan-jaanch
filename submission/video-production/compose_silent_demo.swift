@@ -189,7 +189,7 @@ func drawScene(_ scene: Scene, image: NSImage?, localProgress: Double, globalPro
 func makePixelBuffer(pool: CVPixelBufferPool) -> CVPixelBuffer {
   var pixelBuffer: CVPixelBuffer?
   CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pixelBuffer)
-  guard let pixelBuffer else { fatalError("Could not allocate video frame") }
+  guard let pixelBuffer else { fail("could not allocate video frame") }
   return pixelBuffer
 }
 
@@ -204,11 +204,11 @@ func renderFrame(_ frameIndex: Int, totalDuration: Double, images: [String: NSIm
   }
   let globalProgress = min(1, time / totalDuration)
   let pixelBuffer = makePixelBuffer(pool: pool)
-  CVPixelBufferLockBaseAddress(pixelBuffer, [])
+  guard CVPixelBufferLockBaseAddress(pixelBuffer, []) == kCVReturnSuccess else { fail("cannot lock frame") }
   defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, []) }
-  guard let base = CVPixelBufferGetBaseAddress(pixelBuffer) else { return pixelBuffer }
+  guard let base = CVPixelBufferGetBaseAddress(pixelBuffer) else { fail("could not prepare the frame drawing surface") }
   let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
-  guard let context = CGContext(data: base, width: width, height: height, bitsPerComponent: 8, bytesPerRow: bytesPerRow, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return pixelBuffer }
+  guard let context = CGContext(data: base, width: width, height: height, bitsPerComponent: 8, bytesPerRow: bytesPerRow, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { fail("could not prepare the frame drawing surface") }
   context.setAllowsAntialiasing(true)
   let graphics = NSGraphicsContext(cgContext: context, flipped: false)
   NSGraphicsContext.saveGraphicsState()
@@ -239,8 +239,12 @@ let imageMap = Dictionary(uniqueKeysWithValues: scenes.compactMap { scene -> (St
 guard imageMap.count == scenes.compactMap(\.imageName).count else { fail("one or more screenshot assets are missing") }
 
 let totalDuration = scenes.reduce(0) { $0 + $1.duration }
-try? FileManager.default.removeItem(at: outputURL)
-let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mp4)
+guard !FileManager.default.fileExists(atPath: outputURL.path) else {
+  fail("choose a new output path to preserve the existing movie")
+}
+let writer: AVAssetWriter
+do { writer = try AVAssetWriter(outputURL: outputURL, fileType: .mp4) }
+catch { fail(error.localizedDescription) }
 let settings: [String: Any] = [
   AVVideoCodecKey: AVVideoCodecType.h264,
   AVVideoWidthKey: width,
@@ -252,7 +256,7 @@ let settings: [String: Any] = [
   ],
 ]
 let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
-input.expectsMediaDataInRealTime = false
+
 let sourceAttributes: [String: Any] = [
   kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
   kCVPixelBufferWidthKey as String: width,
@@ -260,21 +264,61 @@ let sourceAttributes: [String: Any] = [
   kCVPixelBufferCGImageCompatibilityKey as String: true,
   kCVPixelBufferCGBitmapContextCompatibilityKey as String: true,
 ]
-let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: sourceAttributes)
-writer.add(input)
-guard writer.startWriting() else { fail(writer.error?.localizedDescription ?? "could not start writer") }
-writer.startSession(atSourceTime: .zero)
 let totalFrames = Int(ceil(totalDuration * Double(fps)))
-for frameIndex in 0..<totalFrames {
-  while !input.isReadyForMoreMediaData { Thread.sleep(forTimeInterval: 0.001) }
-  let pixelBuffer = renderFrame(frameIndex, totalDuration: totalDuration, images: imageMap, pool: adaptor.pixelBufferPool!)
-  let timestamp = CMTime(value: CMTimeValue(frameIndex), timescale: CMTimeScale(fps))
-  guard adaptor.append(pixelBuffer, withPresentationTime: timestamp) else { fail(writer.error?.localizedDescription ?? "could not append frame \(frameIndex)") }
+func timestamp(_ frame: Int) -> CMTime {
+  CMTime(value: CMTimeValue(frame), timescale: CMTimeScale(fps))
 }
-input.markAsFinished()
-let group = DispatchGroup()
-group.enter()
-writer.finishWriting { group.leave() }
-group.wait()
+
+func frame(_ index: Int, _ pool: CVPixelBufferPool) -> CVPixelBuffer {
+  // Release temporary AppKit objects on every frame of the full 1080p render.
+  autoreleasepool {
+    renderFrame(index, totalDuration: totalDuration, images: imageMap, pool: pool)
+  }
+}
+
+@available(macOS, deprecated: 26.0, message: "For pre-macOS 26 systems only")
+func writeLegacy() {
+  let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: sourceAttributes)
+  guard writer.canAdd(input) else { fail("cannot attach video input") }
+  writer.add(input)
+  guard writer.startWriting() else { fail(writer.error?.localizedDescription ?? "could not start writer") }
+  writer.startSession(atSourceTime: .zero)
+  guard let pool = adaptor.pixelBufferPool else { fail("video buffer pool unavailable") }
+  for index in 0..<totalFrames {
+    let deadline = ProcessInfo.processInfo.systemUptime + 30
+    while !input.isReadyForMoreMediaData {
+      guard writer.status == .writing, ProcessInfo.processInfo.systemUptime < deadline else {
+        fail(writer.error?.localizedDescription ?? "timed out waiting for encoder")
+      }
+      Thread.sleep(forTimeInterval: 0.003)
+    }
+    guard adaptor.append(frame(index, pool), withPresentationTime: timestamp(index)) else {
+      fail(writer.error?.localizedDescription ?? "could not append frame")
+    }
+  }
+  input.markAsFinished()
+}
+
+#if compiler(>=6.2)
+if #available(macOS 26.0, *) {
+  var bufferPool: CVPixelBufferPool?
+  guard CVPixelBufferPoolCreate(nil, nil, sourceAttributes as CFDictionary, &bufferPool) == kCVReturnSuccess,
+        let pool = bufferPool else { fail("could not allocate a frame pool") }
+  let receiver = writer.inputPixelBufferReceiver(for: input, pixelBufferAttributes: nil)
+  do { try writer.start() } catch { fail(error.localizedDescription) }
+  writer.startSession(atSourceTime: .zero)
+  for index in 0..<totalFrames {
+    let buffer = CVReadOnlyPixelBuffer(unsafeBuffer: frame(index, pool))
+    do { try await receiver.append(buffer, with: timestamp(index)) }
+    catch { fail("frame \(index) failed: \(error.localizedDescription)") }
+  }
+  receiver.finish()
+} else {
+  writeLegacy()
+}
+#else
+writeLegacy()
+#endif
+await writer.finishWriting()
 guard writer.status == .completed else { fail(writer.error?.localizedDescription ?? "writer did not complete") }
 print("created \(outputURL.path) · \(String(format: "%.1f", totalDuration))s · 1920x1080 · silent H.264")
