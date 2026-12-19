@@ -14,7 +14,8 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build",
     "release:check": "npm run verify && npm audit --audit-level=moderate",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "check:video": "node --experimental-strip-types scripts/check-video.ts"
   },
   "dependencies": {
     "@fontsource-variable/newsreader": "5.3.1",

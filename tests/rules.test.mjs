@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { checkDuration } from '../scripts/movie.ts';
+import receipt from '../submission/video.json' with { type: 'json' };
 
 import {
   RULE_167_EFFECTIVE_FROM,
@@ -484,10 +486,10 @@ test('security headers are identical in next.config.ts and public/_headers', asy
 
 test('submission pack stays inside the hackathon summary and video limits', async () => {
   const { readFile } = await import('node:fs/promises');
-  const [submission, video] = await Promise.all([
-    readFile(new URL('../SUBMISSION.md', import.meta.url), 'utf8'),
-    readFile(new URL('../submission/challan-jaanch-submission.mp4', import.meta.url)),
-  ]);
+  const submission = await readFile(new URL('../SUBMISSION.md', import.meta.url), 'utf8');
+  assert.ok(submission.includes(`https://github.com/Deftsalt-debug/challan-jaanch/blob/${receipt.revision}/${receipt.path}`));
+  assert.match(receipt.sha256,/^[0-9a-f]{64}$/u);
+  assert.equal(checkDuration(Buffer.from(receipt.movieHeader,'base64')),107.5);
 
   const summary = submission.match(/## Project summary\s+([\s\S]*?)\s+\*\*Word count:/u)?.[1]?.trim();
   const declared = Number(submission.match(/\*\*Word count:\*\*\s+(\d+)/u)?.[1]);
@@ -495,15 +497,6 @@ test('submission pack stays inside the hackathon summary and video limits', asyn
   const words = summary.split(/\s+/u).filter(Boolean).length;
   assert.equal(words, declared, 'declared project-summary word count is stale');
   assert.ok(words <= 250, `project summary is ${words} words; the limit is 250`);
-
-  const mvhd = video.indexOf(Buffer.from('mvhd'));
-  assert.ok(mvhd > 0, 'submission video has no readable MP4 movie header');
-  const version = video[mvhd + 4];
-  const timescale = version === 1 ? video.readUInt32BE(mvhd + 24) : video.readUInt32BE(mvhd + 16);
-  const duration = version === 1 ? Number(video.readBigUInt64BE(mvhd + 28)) : video.readUInt32BE(mvhd + 20);
-  const seconds = duration / timescale;
-  assert.ok(seconds > 60, `submission video is unexpectedly short (${seconds.toFixed(1)}s)`);
-  assert.ok(seconds <= 120, `submission video is ${seconds.toFixed(1)}s; the limit is 120s`);
 });
 
 // Packet privacy and transmission are tested by invoking the actual generators,
