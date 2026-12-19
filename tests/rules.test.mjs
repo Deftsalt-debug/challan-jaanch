@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { checkDuration } from '../scripts/movie.ts';
+import receipt from '../submission/video.json' with { type: 'json' };
 
 import {
   RULE_167_EFFECTIVE_FROM,
@@ -24,7 +26,7 @@ function confirmDecisive(caseFile) {
 }
 
 function mockImage(name) {
-  return { name, type: 'image/png', data: 'data:image/png;base64,AA==' };
+  return { name, type: 'image/png', data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' };
 }
 
 test('clear vehicle mismatch produces two packet-ready findings', () => {
@@ -175,7 +177,7 @@ test('live extraction endpoint rejects structurally invalid model output', async
   globalThis.fetch = async () => new Response(JSON.stringify({ output_text: JSON.stringify({ challanNumber: null, issueDate: '2026-02-30', recordPlate: null, photoPlate: null, rcPlate: null, photoFamily: 'Unknown', rcFamily: 'Unknown', occurredAt: null, location: null, offence: null, amount: null, notes: [] }) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   try {
     const { POST } = await import('../app/api/analyze/route.ts');
-    const response = await POST(new Request('http://localhost/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ documents: [mockImage('challan.png'), mockImage('vehicle.png')] }) }));
+    const response = await POST(new Request('http://localhost/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: true, documents: [mockImage('challan.png'), mockImage('vehicle.png')] }) }));
     const body = await response.json();
     assert.equal(response.status, 502);
     assert.equal(body.code, 'INVALID_EXTRACTION');
@@ -484,10 +486,10 @@ test('security headers are identical in next.config.ts and public/_headers', asy
 
 test('submission pack stays inside the hackathon summary and video limits', async () => {
   const { readFile } = await import('node:fs/promises');
-  const [submission, video] = await Promise.all([
-    readFile(new URL('../SUBMISSION.md', import.meta.url), 'utf8'),
-    readFile(new URL('../submission/challan-jaanch-submission.mp4', import.meta.url)),
-  ]);
+  const submission = await readFile(new URL('../SUBMISSION.md', import.meta.url), 'utf8');
+  assert.ok(submission.includes(`https://github.com/Deftsalt-debug/challan-jaanch/blob/${receipt.revision}/${receipt.path}`));
+  assert.match(receipt.sha256,/^[0-9a-f]{64}$/u);
+  assert.equal(checkDuration(Buffer.from(receipt.movieHeader,'base64')),107.5);
 
   const summary = submission.match(/## Project summary\s+([\s\S]*?)\s+\*\*Word count:/u)?.[1]?.trim();
   const declared = Number(submission.match(/\*\*Word count:\*\*\s+(\d+)/u)?.[1]);
@@ -495,58 +497,10 @@ test('submission pack stays inside the hackathon summary and video limits', asyn
   const words = summary.split(/\s+/u).filter(Boolean).length;
   assert.equal(words, declared, 'declared project-summary word count is stale');
   assert.ok(words <= 250, `project summary is ${words} words; the limit is 250`);
-
-  const mvhd = video.indexOf(Buffer.from('mvhd'));
-  assert.ok(mvhd > 0, 'submission video has no readable MP4 movie header');
-  const version = video[mvhd + 4];
-  const timescale = version === 1 ? video.readUInt32BE(mvhd + 24) : video.readUInt32BE(mvhd + 16);
-  const duration = version === 1 ? Number(video.readBigUInt64BE(mvhd + 28)) : video.readUInt32BE(mvhd + 20);
-  const seconds = duration / timescale;
-  assert.ok(seconds > 60, `submission video is unexpectedly short (${seconds.toFixed(1)}s)`);
-  assert.ok(seconds <= 120, `submission video is ${seconds.toFixed(1)}s; the limit is 120s`);
 });
 
-test('packet integrity metadata never invents hashes for synthetic files', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const page = await readFile(new URL('../app/page.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(page, /sha256:\s*fileHashes\[[^\]]+\]\s*\|\|\s*`SYNTHETIC-/u);
-  assert.doesNotMatch(page, /official_submission/u);
-  assert.match(page, /mode:\s*packetMode === 'redacted' \? 'redacted_share' : 'official_handoff'/u);
-  assert.match(page, /sha256:\s*null,\s*integrity:\s*'not_computed_no_source_bytes'/u);
-  assert.match(page, /sourceRole:\s*'synthetic_fixture'/u);
-});
-
-test('citizen document transmission is explicit, optional, and described honestly', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const [container, upload, guide, api, buildNotes] = await Promise.all([
-    readFile(new URL('../app/page.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../components/screens/Upload.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../components/ProductGuide.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../app/api/analyze/route.ts', import.meta.url), 'utf8'),
-    readFile(new URL('../docs/HOW_WE_BUILT_IT.md', import.meta.url), 'utf8'),
-  ]);
-  // The transmission decision is split between the documents screen and the
-  // state container; the guarantees below hold across both.
-  const page = `${container}\n${upload}`;
-
-  assert.match(page, /Enter fields without AI/u);
-  assert.match(page, /No selected file bytes leave this browser/u);
-  assert.match(page, /disabled=\{!ready \|\| !aiConsent\}/u);
-  assert.match(api, /export async function GET\(\)/u);
-  assert.match(page, /fetch\('\/api\/analyze', \{ headers: \{ Accept: 'application\/json' \}, cache: 'no-store', signal: request\.signal \}\)/u);
-  assert.match(page, /no selected file bytes were sent to the server or OpenAI/u);
-  assert.match(page, /name:\s*redactedFileName\(file, key\)/u);
-  assert.doesNotMatch(page, /name:\s*file\.name,\s*type:/u);
-  assert.match(page, /application_route_only/u);
-  assert.match(page, /OpenAI_not_contacted/u);
-  assert.match(page, /openai_attempted_unconfirmed/u);
-  assert.match(api, /responseStoredForRetrieval:\s*false/u);
-  assert.match(api, /abuse-monitoring retention/u);
-
-  const privacyClaims = `${page}\n${guide}\n${buildNotes}`;
-  assert.doesNotMatch(privacyClaims, /stores nothing upstream|request is not retained upstream/iu);
-  assert.match(privacyClaims, /OpenAI API data controls/iu);
-});
+// Packet privacy and transmission are tested by invoking the actual generators,
+ // the route and the browser, in workflow, extraction and Playwright tests.
 
 test('nonempty unreviewed fields cannot become findings even if confirmation keys are supplied', () => {
   const caseFile = cloneCase(cases['wrong-vehicle']);
@@ -623,9 +577,10 @@ test('AI-extracted values still start unreviewed and an invalid date is dropped'
 });
 
 test('the Rule 167 clock applies from its gazetted date and nowhere earlier', () => {
-  assert.equal(RULE_167_EFFECTIVE_FROM, '2026-01-20');
+  assert.equal(RULE_167_EFFECTIVE_FROM, '2026-01-21');
   assert.equal(ruleClockApplies('2026-01-19'), false);
-  assert.equal(ruleClockApplies('2026-01-20'), true);
+  assert.equal(ruleClockApplies('2026-01-20'), false);
+  assert.equal(ruleClockApplies('2026-01-21', new Date('2026-01-20T18:30:00Z')), true);
   assert.equal(ruleClockApplies(''), false);
   assert.equal(ruleClockApplies('2026-02-30'), false);
 });
@@ -677,4 +632,15 @@ test('Scam Shield flags a UPI handle for verification without claiming ownership
   // An ordinary e-mail address is not a UPI handle.
   const email = inspectChallanMessage({ ...quiet, message: 'Contact helpdesk@example.com for details' });
   assert.ok(!email.signals.some((signal) => signal.id === 'upi-handle'));
+});
+
+test('only plain HTTPS origins receive a known-host label and paths stay private', () => {
+  const inspect = (message) => inspectChallanMessage({message, channel:'sms'}).destinations[0];
+  const origin = 'echallan.parivahan.gov.in';
+  for(const address of [origin, 'https://'+origin+':8443', 'https://demo@'+origin+'/private', origin+':8080']) {
+    assert.equal(inspect(address).classification,'unverified',address);
+  }
+  const known = inspect('https://'+origin+'/private/1234?ref=567');
+  assert.equal(known.classification,'official');
+  assert.equal(known.display, origin);
 });

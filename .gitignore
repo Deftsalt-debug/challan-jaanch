@@ -41,3 +41,11 @@ next-env.d.ts
 
 # local tooling
 /.claude/
+
+# Browser checks
+/playwright-report/
+/test-results/
+/blob-report/
+
+# Locally generated submission movie
+/submission/challan-jaanch-submission.mp4

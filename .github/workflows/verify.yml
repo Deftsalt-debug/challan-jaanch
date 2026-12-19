@@ -1,26 +1,60 @@
-# Runs the same gate a contributor runs before pushing: lint, typecheck, the
-# deterministic rule and localisation tests, and a production build. The
-# workflow needs no secrets — the synthetic demo, Scam Shield, and every test
-# work without an OpenAI key, and the build must too.
 name: Verify
 
-on:
-  push:
-    branches: [main]
-  pull_request:
+on: [push, pull_request]
 
 permissions:
   contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  WRANGLER_SEND_METRICS: 'false'
 
 jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      - run: npm run verify
+      - run: npm run release:check
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+
+  submission:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+      - name: Retrieve the exact historical recording
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: Deftsalt-debug/challan-jaanch
+          ref: 0dd1b668fbb8689f62c50e879c7f67211bbfe6df
+          path: archived
+          sparse-checkout: submission/challan-jaanch-submission.mp4
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: npm run check:video -- --original archived/submission/challan-jaanch-submission.mp4
+      - name: Check the macOS production tools and decode the archived movie
+        run: |
+          zsh -n submission/video-production/build-silent-demo.sh
+          for file in submission/video-production/*.swift; do
+            swiftc -typecheck -warnings-as-errors "$file"
+          done
+          swift submission/video-production/extract-frame.swift archived/submission/challan-jaanch-submission.mp4 5 "$RUNNER_TEMP/preview.png"
+          test -s "$RUNNER_TEMP/preview.png"
