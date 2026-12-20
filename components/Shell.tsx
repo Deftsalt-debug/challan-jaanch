@@ -1,92 +1,51 @@
 'use client';
 
-import { ReactNode, useEffect, useRef } from 'react';
-import { Language, t } from '../lib/i18n';
-import { ThemeChoice, useTheme } from '../lib/use-theme';
-import { AudioGuideButton } from './ProductGuide';
-import { cx, moveSelection } from './ui';
-
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { ticketPath, tickPath } from '../lib/brand';
+import { t, type Language } from '../lib/i18n';
+import { useTheme, type ThemeChoice } from '../lib/use-theme';
 import type { Stage } from '../lib/workflow';
+import { Icon } from './Icon';
+import { moveSelection } from './ui';
 
-const stepOrder: Stage[] = ['upload', 'review', 'result', 'packet'];
-const stageLabels: Record<string, [string, string]> = {
-  upload: ['Details', 'विवरण'],
-  review: ['Verify', 'जाँचें'],
-  result: ['Result', 'नतीजा'],
-  packet: ['Packet', 'पैकेट'],
-};
+const steps = ['upload', 'review', 'result', 'packet'] as const;
 
 function Progress({
-  stage,
   language,
+  stage,
   onStep,
 }: {
-  stage: Stage;
   language: Language;
-  onStep: (step: Stage) => void;
+  stage: Stage;
+  onStep: (target: Stage) => void;
 }) {
-  const current = Math.max(0, stepOrder.indexOf(stage === 'processing' ? 'upload' : stage));
+  const labels =
+    language === 'hi' ? ['रिकॉर्ड', 'पुष्टि', 'नतीजा', 'सार'] : ['Records', 'Review', 'Result', 'Export'];
+  const current = steps.findIndex((s) => s === (stage === 'processing' ? 'upload' : stage));
+  if (current < 0) return null;
   return (
-    <nav aria-label={t(language, 'Case progress', 'केस की प्रगति')} className="container-x pb-1">
-      <ol className="grid grid-cols-4 gap-2">
-        {stepOrder.map((step, index) => {
-          const state = index < current ? 'done' : index === current ? 'current' : 'todo';
-          const label = stageLabels[step][language === 'en' ? 0 : 1];
-          const body = (
-            <>
-              <div
-                className={cx(
-                  'progress-bar h-1 rounded-full transition-colors',
-                  state === 'todo' ? 'bg-line' : 'bg-accent',
-                )}
-              />
-              <div className="mt-2 flex items-center gap-1.5 text-[13px] sm:text-sm">
-                <span className={cx('font-semibold', state === 'todo' ? 'text-ink-3' : 'text-ink')}>
-                  {index + 1}
+    <nav className="case-progress" aria-label={t(language, 'Comparison steps', 'तुलना के चरण')}>
+      <ol className="frame">
+        {steps.map((target, i) => (
+          <li key={target} aria-current={current === i ? 'step' : undefined}>
+            {i < current ? (
+              <button
+                onClick={() => onStep(target)}
+                aria-label={t(language, 'Back to ', 'वापस ') + labels[i]}
+              >
+                <span>
+                  <Icon name="check" size={15} />
                 </span>
-                <span
-                  className={cx(
-                    'progress-label truncate',
-                    state === 'current'
-                      ? 'font-semibold text-ink'
-                      : state === 'todo'
-                        ? 'text-ink-3'
-                        : 'text-ink-2',
-                  )}
-                >
-                  {label}
-                </span>
-                {state === 'done' && (
-                  <span className="text-good" aria-hidden>
-                    ✓
-                  </span>
-                )}
+                {labels[i]}
+              </button>
+            ) : (
+              <div>
+                <span>{i + 1}</span>
+                {labels[i]}
               </div>
-            </>
-          );
-          // Finished steps are a way back; the processing screen is transient, so nothing is clickable during it.
-          const clickable = state === 'done' && stage !== 'processing';
-          return (
-            <li key={step} aria-current={state === 'current' ? 'step' : undefined} className="min-w-0">
-              {clickable ? (
-                <button
-                  type="button"
-                  onClick={() => onStep(step)}
-                  className="progress-step"
-                  aria-label={t(
-                    language,
-                    `Back to step ${index + 1}: ${label}`,
-                    `चरण ${index + 1} पर लौटें: ${label}`,
-                  )}
-                >
-                  {body}
-                </button>
-              ) : (
-                <div className="progress-step">{body}</div>
-              )}
-            </li>
-          );
-        })}
+            )}
+          </li>
+        ))}
       </ol>
     </nav>
   );
@@ -100,7 +59,7 @@ function ThemeControl({ language }: { language: Language }) {
     ['dark', t(language, 'Dark', 'गहरी')],
   ];
   return (
-    <div className="flex items-center gap-3 text-sm text-ink-2">
+    <div className="theme-control">
       <span id="theme-label">{t(language, 'Theme', 'थीम')}</span>
       <div className="segmented" role="radiogroup" aria-labelledby="theme-label">
         {options.map(([value, label], index) => (
@@ -127,28 +86,36 @@ export function Brand({ language, onHome }: { language: Language; onHome: () => 
   return (
     <button
       onClick={onHome}
-      className="flex min-w-0 items-center gap-2.5 text-left"
+      className="brand"
       aria-label={t(language, 'Challan Jaanch home', 'चालान जाँच होम')}
     >
-      <svg className="brand-icon" aria-hidden viewBox="0 0 40 40" fill="none">
-        <rect width="40" height="40" rx="10" fill="var(--accent)" />
-        <path
-          d="M9 10h22v6a4 4 0 0 0 0 8v6H9v-6a4 4 0 0 0 0-8z"
-          stroke="var(--on-accent)"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <path
-          d="m15.8 20.2 3.1 3.1 5.7-6.2"
-          stroke="var(--on-accent)"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+      <svg aria-hidden viewBox="0 0 42 40" width="42" height="40" fill="none">
+        <g transform="rotate(-7 21 20)">
+          <path d={ticketPath} fill="currentColor" />
+          <path
+            d={tickPath}
+            stroke="var(--on-accent)"
+            strokeWidth="3.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
       </svg>
-      <strong className="brand-title">{t(language, 'Challan Jaanch', 'चालान जाँच')}</strong>
+      <strong>{t(language, 'Challan Jaanch', 'चालान जाँच')}</strong>
     </button>
   );
+}
+
+interface ShellProps {
+  children: ReactNode;
+  stage: Stage;
+  language: Language;
+  onLanguage: () => void;
+  onHome: () => void;
+  onServices: () => void;
+  onDelete: () => void;
+  onHelp: () => void;
+  onStep: (step: Stage) => void;
 }
 
 export function Shell({
@@ -157,130 +124,111 @@ export function Shell({
   language,
   onLanguage,
   onHome,
-  onScam,
+  onServices,
   onDelete,
   onHelp,
   onStep,
-  guideText,
-}: {
-  children: ReactNode;
-  stage: Stage;
-  language: Language;
-  onLanguage: () => void;
-  onHome: () => void;
-  onScam: () => void;
-  onDelete: () => void;
-  onHelp: () => void;
-  onStep: (step: Stage) => void;
-  guideText: string;
-}) {
-  const inCase = stage !== 'home' && stage !== 'scam';
-  // Each stage replaces the whole view. Moving focus to it tells screen-reader
-  // and keyboard users the page changed, instead of leaving focus on a button
-  // that no longer exists.
-  const view = useRef<HTMLDivElement>(null);
-  const firstRender = useRef(true);
-  useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
+}: ShellProps) {
+  const view = useRef<HTMLElement>(null);
+  const lastStage = useRef(stage);
+  useLayoutEffect(() => {
+    const main = view.current;
+    if (lastStage.current !== stage && main && !main.contains(document.activeElement)) {
+      main.focus({ preventScroll: true });
     }
-    view.current?.focus({ preventScroll: true });
+    lastStage.current = stage;
   }, [stage]);
+  const inCase = stage !== 'home' && stage !== 'scam' && stage !== 'payment';
+  const unavailable = stage === 'processing';
   return (
-    <main id="main-content" tabIndex={-1} className="min-h-screen bg-bg text-ink">
-      <header className="masthead sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur-md">
-        <div className="container-x flex min-h-16 items-center justify-between gap-2 py-3 sm:gap-3">
+    <div className="app-shell">
+      <a
+        href="#main-content"
+        className="skip-link"
+        onClick={(event) => {
+          event.preventDefault();
+          view.current?.focus();
+          view.current?.scrollIntoView({ block: 'start' });
+        }}
+      >
+        {t(language, 'Skip to main content', 'मुख्य सामग्री पर जाएँ')}
+      </a>
+      <header className="masthead">
+        <div className="frame mast-inner">
           <Brand language={language} onHome={onHome} />
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            <AudioGuideButton key={guideText} text={guideText} language={language} />
-            {inCase && stage !== 'processing' && (
-              <button
-                onClick={onScam}
-                className="btn btn-ghost btn-sm text-bad"
-                aria-label={t(language, 'Scam check', 'ठगी जाँच')}
-              >
-                <span aria-hidden>⚠</span>
-                <span className="hidden sm:inline">{t(language, 'Scam check', 'ठगी जाँच')}</span>
-                <span className="sm:hidden">{t(language, 'Scam', 'ठगी')}</span>
-              </button>
-            )}
+          <nav className="nav-actions" aria-label={t(language, 'Tools', 'सुविधाएँ')}>
             <button
-              onClick={onHelp}
-              className="btn btn-ghost btn-sm guide-trigger"
-              aria-label={t(language, 'How it works', 'यह कैसे काम करता है')}
+              onClick={() => onStep('scam')}
+              disabled={unavailable}
+              aria-label={
+                inCase ? t(language, 'Scam check', 'ठगी जाँच') : t(language, 'Check a message', 'संदेश जाँचें')
+              }
+              aria-current={stage === 'scam' ? 'page' : undefined}
             >
-              <span className="sm:hidden" aria-hidden>
-                ?
-              </span>
-              <span className="hidden sm:inline">{t(language, 'How it works', 'कैसे काम करता है')}</span>
+              <Icon name="message" />
+              {inCase ? t(language, 'Scam check', 'ठगी जाँच') : t(language, 'Check a message', 'संदेश जाँचें')}
             </button>
             <button
+              onClick={() => onStep('payment')}
+              aria-current={stage === 'payment' ? 'page' : undefined}
+              disabled={unavailable}
+            >
+              <Icon name="receipt" />
+              {t(language, 'Payment help', 'भुगतान सहायता')}
+            </button>
+            <button onClick={onServices} disabled={unavailable}>
+              <Icon name="bank" />
+              {t(language, 'Official links', 'सरकारी लिंक')}
+            </button>
+          </nav>
+          <div className="mast-controls">
+            <button onClick={onHelp} aria-label={t(language, 'How it works', 'यह कैसे काम करता है')}>
+              <Icon name="help" />
+              <span>{t(language, 'How it works', 'मदद')}</span>
+            </button>
+            <button
+              className="language"
               onClick={onLanguage}
-              className="btn btn-secondary btn-sm"
               aria-label={language === 'en' ? 'Switch to Hindi' : 'Switch to English'}
               lang={language === 'en' ? 'hi' : 'en'}
             >
-              {language === 'en' ? 'हिंदी' : 'English'}
+              <Icon name="language" />
+              {language === 'en' ? 'हिन्दी' : 'English'}
             </button>
           </div>
         </div>
-        {inCase && <Progress stage={stage} language={language} onStep={onStep} />}
+        <Progress stage={stage} language={language} onStep={onStep} />
       </header>
-
-      <div key={stage} ref={view} tabIndex={-1} className="stage-transition">
+      <main id="main-content" key={stage} ref={view} tabIndex={-1} className="stage-transition">
         {children}
-      </div>
-
-      <footer className="border-t border-line">
-        <div className="container-x flex flex-col gap-3 py-8 text-sm text-ink-2 sm:flex-row sm:items-center sm:justify-between">
-          {stage === 'home' ? (
-            <>
-              <p>
-                {t(
-                  language,
-                  'Independent comparison tool. No government affiliation or legal advice.',
-                  'स्वतंत्र जाँच उपकरण। सरकारी सेवा या क़ानूनी सलाह नहीं।',
-                )}
-              </p>
-              <p className="text-ink-3">
-                {t(
-                  language,
-                  'No payment, portal login or filing here.',
-                  'यहाँ भुगतान, पोर्टल लॉगिन या शिकायत दर्ज नहीं होती।',
-                )}
-              </p>
-            </>
-          ) : (
-            <>
-              <p>
-                {stage === 'scam'
-                  ? t(
-                      language,
-                      'Safety triage only. It cannot authenticate a sender or declare a message safe.',
-                      'सिर्फ़ सुरक्षा छँटाई। यह भेजने वाले की पहचान नहीं कर सकता और न संदेश को सुरक्षित घोषित कर सकता है।',
-                    )
-                  : t(
-                      language,
-                      'Not a government service or legal adviser. No official submission happens here.',
-                      'यह सरकारी सेवा या क़ानूनी सलाहकार नहीं है। यहाँ कोई आधिकारिक आवेदन नहीं होता।',
-                    )}
-              </p>
-              <button
-                onClick={onDelete}
-                className="touch-target w-fit font-semibold text-bad underline decoration-bad/30 underline-offset-4"
-              >
-                {stage === 'scam'
-                  ? t(language, 'Clear and leave Scam Shield', 'साफ़ करके ठगी ढाल से बाहर जाएँ')
-                  : t(language, 'Delete this case from this browser', 'इस ब्राउज़र से यह केस मिटाएँ')}
-              </button>
-            </>
+      </main>
+      <footer className="site-foot">
+        <div className="frame foot-inner">
+          <div>
+            <p>
+              {t(
+                language,
+                'An independent tool. No government affiliation or legal advice.',
+                'स्वतंत्र सेवा। इसका सरकार से कोई संबंध नहीं है। यह क़ानूनी सलाह नहीं देती।',
+              )}
+            </p>
+            <p>
+              {t(
+                language,
+                'We can’t file a complaint, take payment or verify a sender.',
+                'हम शिकायत दर्ज नहीं करते, भुगतान नहीं लेते और संदेश भेजने वाले की पहचान की पुष्टि नहीं कर सकते।',
+              )}
+            </p>
+          </div>
+          {inCase && (
+            <button className="text-button delete" onClick={onDelete}>
+              <Icon name="delete" size={18} />
+              {t(language, 'Delete this case', 'यह केस मिटाएँ')}
+            </button>
           )}
-        </div>
-        <div className="container-x border-t border-line py-5">
           <ThemeControl language={language} />
         </div>
       </footer>
-    </main>
+    </div>
   );
 }

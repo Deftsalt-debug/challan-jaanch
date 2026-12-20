@@ -41,8 +41,8 @@ export interface RoutePlan {
   routes: NextRoute[];
 }
 
-export const GRIEVANCE_URL = 'https://echallan.parivahan.gov.in/';
-export const GRIEVANCE_STATUS_URL = 'https://echallan.parivahan.gov.in/gsticket/';
+export const GRIEVANCE_URL = 'https://echallan.parivahan.gov.in/gsticket/';
+export const GRIEVANCE_STATUS_URL = 'https://echallan.parivahan.gov.in/gsticket/search';
 export const VIRTUAL_COURT_URL = 'https://vcourts.gov.in/virtualcourt/';
 export const LOK_ADALAT_URL = 'https://nalsa.gov.in/regular-lok-adalat/';
 
@@ -57,7 +57,10 @@ export type ClockStatus = 'open' | 'today' | 'passed';
  * this tool cannot see, and it would be wrong to hide them. What changes is
  * whether the app implies it has given them something to attach.
  */
-export function nextRoutes(outcome: Outcome, deadline: { status: ClockStatus; daysLeft: number } | null): RoutePlan {
+export function nextRoutes(
+  outcome: Outcome,
+  deadline: { status: ClockStatus; daysLeft: number } | null,
+): RoutePlan {
   const supported = outcome === 'supported';
   // A deadline that could not be calculated is treated as urgent rather than
   // relaxed: not knowing how long is left is a reason to check sooner.
@@ -65,17 +68,17 @@ export function nextRoutes(outcome: Outcome, deadline: { status: ClockStatus; da
 
   const lead = supported
     ? bi(
-      'You have a packet describing a contradiction in the supplied records. Nothing has been submitted anywhere. These are the official places a challan can be taken up, and you open each of them yourself.',
-      'आपके पास एक पैकेट है जो दिए गए रिकॉर्ड में विरोधाभास बताता है। कहीं कुछ जमा नहीं किया गया है। नीचे वे आधिकारिक जगहें हैं जहाँ चालान उठाया जा सकता है, और उनमें से हर एक आप ख़ुद खोलते हैं।',
-    )
+        'Describe what the records show and ask the issuer to check it. Nothing has been submitted. Choose the service that currently holds your challan.',
+        'रिकॉर्ड में जो दिखता है, उसका विवरण देकर जाँच का अनुरोध कर सकते हैं। अभी कुछ जमा नहीं हुआ है। जिस सेवा पर आपका चालान फ़िलहाल दर्ज है, उसे चुनें।',
+      )
     : bi(
-      'This tool found no supported contradiction, which is not the same as the challan being correct. You may still have grounds it cannot see, such as being elsewhere at the time. These are the official routes either way.',
-      'इस टूल को कोई प्रमाणित विरोधाभास नहीं मिला — इसका मतलब यह नहीं कि चालान सही है। आपके पास ऐसे आधार हो सकते हैं जो यह टूल नहीं देख सकता, जैसे उस समय आपका कहीं और होना। दोनों ही स्थितियों में आधिकारिक रास्ते ये हैं।',
-    );
+        'These checks could not support a packet. That is not the same as the challan being correct. You can still ask the issuing authority to review your concerns.',
+        'इन जाँचों के आधार पर पैकेट नहीं बन सकता। इससे चालान सही साबित नहीं होता। आप फिर भी जारी करने वाले विभाग से अपनी आपत्ति की जाँच का अनुरोध कर सकते हैं।',
+      );
 
   const caution = bi(
-    'Which forum currently holds a challan, and how long it stays there, differs by state and by the age of the record. Challan Jaanch cannot read your challan’s live status, so confirm the current position on the official service before relying on any step below.',
-    'कोई चालान इस समय किस मंच के पास है और वहाँ कितने समय रहता है, यह राज्य और रिकॉर्ड की पुरानी होने पर निर्भर करता है। चालान जाँच आपके चालान की मौजूदा स्थिति नहीं पढ़ सकता, इसलिए नीचे किसी भी क़दम पर भरोसा करने से पहले आधिकारिक सेवा पर स्थिति ज़रूर देखें।',
+    'We cannot see live status. Check the notice, any orders and your state’s procedure promptly. Confirm that your objection was formally recorded and save its acknowledgement.',
+    'हम चालान की मौजूदा स्थिति नहीं देख सकते। नोटिस, कोई भी आदेश और अपने राज्य की प्रक्रिया जल्द जाँचें। पुष्टि करें कि आपकी आपत्ति औपचारिक रूप से दर्ज हुई है और उसकी पावती सहेजें।',
   );
 
   const routes: NextRoute[] = [
@@ -84,18 +87,18 @@ export function nextRoutes(outcome: Outcome, deadline: { status: ClockStatus; da
       status: urgent ? 'act-now' : 'closing',
       url: GRIEVANCE_URL,
       authority: bi('Ministry of Road Transport and Highways', 'सड़क परिवहन और राजमार्ग मंत्रालय'),
-      title: bi('Open eChallan and choose Grievance', 'ई-चालान खोलें और Grievance चुनें'),
+      title: bi('Raise a grievance with the issuer', 'जारी करने वाले विभाग में शिकायत दर्ज करें'),
       what: bi(
-        'The national eChallan service exposes its grievance flow from the official portal. It may direct you to Delhi Traffic Police or the NextGen eChallan portal based on the challan state; follow only the destination the official page shows.',
-        'राष्ट्रीय ई-चालान सेवा अपने आधिकारिक पोर्टल से शिकायत का रास्ता देती है। चालान के राज्य के अनुसार वह आपको Delhi Traffic Police या NextGen eChallan पोर्टल पर भेज सकती है; सिर्फ़ उसी पते पर जाएँ जो आधिकारिक पेज दिखाए।',
+        'Open Raise Grievance. Follow the instructions for the issuing department and state. The page may direct you to Delhi Traffic Police or NextGen eChallan.',
+        'Raise Grievance (शिकायत दर्ज करें) खोलें। चालान जारी करने वाले विभाग और राज्य के निर्देश देखें। यह पेज आपको दिल्ली यातायात पुलिस या NextGen ई-चालान पर भेज सकता है।',
       ),
       when: bi(
-        'The earliest route, and the one your evidence packet is written for. Raise it while the record is still with the issuing authority rather than after it moves on.',
-        'यह सबसे पहला रास्ता है और आपका साक्ष्य पैकेट इसी के लिए बना है। रिकॉर्ड जब तक जारी करने वाले विभाग के पास है, तभी शिकायत करें — आगे बढ़ जाने के बाद नहीं।',
+        'For a new objection, check the filing rules and accepted files on that portal. For an existing ticket, return to the service that issued it.',
+        'नई आपत्ति के लिए उसी पोर्टल पर प्रक्रिया और मान्य फ़ाइल प्रकार देखें। पहले से टिकट है तो उसकी स्थिति उसी सेवा पर जाँचें जिसने टिकट दिया था।',
       ),
       secondary: {
         url: GRIEVANCE_STATUS_URL,
-        label: bi('Track a grievance ticket you already have', 'पहले से मौजूद शिकायत टिकट की स्थिति देखें'),
+        label: bi('Track a national eChallan E-Ticket', 'राष्ट्रीय ई-चालान के ई-टिकट की स्थिति देखें'),
       },
     },
     {
@@ -103,14 +106,14 @@ export function nextRoutes(outcome: Outcome, deadline: { status: ClockStatus; da
       status: 'later',
       url: VIRTUAL_COURT_URL,
       authority: bi('eCourts, Department of Justice', 'ई-कोर्ट्स, न्याय विभाग'),
-      title: bi('Look the challan up in the Virtual Court', 'वर्चुअल कोर्ट में चालान देखें'),
+      title: bi('Check a Virtual Court case', 'वर्चुअल कोर्ट में मामला देखें'),
       what: bi(
-        'When a challan appears in Virtual Court, its current service lets you pay the stated fine or choose “Request to Contest.” After verification, a contest request produces an acknowledgement with the assigned physical court and date.',
-        'जब कोई चालान वर्चुअल कोर्ट में दिखता है, तो उसकी मौजूदा सेवा पर आप बताई गई राशि भर सकते हैं या “Request to Contest” चुन सकते हैं। पुष्टि के बाद contest request की रसीद में तय भौतिक अदालत और तारीख़ मिलती है।',
+        'Choose your state and search by challan or vehicle number. Open View for the options in your case. These may include Pay Fine or Request to Contest.',
+        'राज्य चुनें और चालान या वाहन नंबर से मामला खोजें। View (विवरण) में उपलब्ध विकल्प देखें। इनमें Pay Fine (जुर्माना भरें) या Request to Contest (मामला लड़ने का अनुरोध) हो सकते हैं।',
       ),
       when: bi(
-        'Only once your challan actually appears there. Search by challan or vehicle number to find out; do not assume it has moved.',
-        'तभी, जब आपका चालान वहाँ वाक़ई दिखे। चालान या वाहन नंबर से खोजकर पता करें; यह न मान लें कि वह वहाँ पहुँच चुका है।',
+        'Use this route when your case is listed there. After a contest request, save the acknowledgement with the assigned court and date. Follow any existing court order promptly.',
+        'यह रास्ता तभी चुनें जब आपका मामला वहाँ दर्ज हो। आपत्ति का अनुरोध करने के बाद तय अदालत और तारीख़ वाली पावती सहेजें। अदालत का आदेश मिला हो तो उस पर तुरंत ध्यान दें।',
       ),
     },
     {
@@ -118,14 +121,14 @@ export function nextRoutes(outcome: Outcome, deadline: { status: ClockStatus; da
       status: 'alternative',
       url: LOK_ADALAT_URL,
       authority: bi('National Legal Services Authority', 'राष्ट्रीय विधिक सेवा प्राधिकरण'),
-      title: bi('Consider a Lok Adalat settlement', 'लोक अदालत में समझौते पर विचार करें'),
+      title: bi('Check eligibility for a Lok Adalat', 'लोक अदालत के लिए पात्रता जाँचें'),
       what: bi(
-        'Lok Adalats are periodic settlement forums. A traffic matter is available there only when the relevant court or legal-services authority includes it; the announced eligibility and listing control.',
-        'लोक अदालतें समय-समय पर लगने वाले समझौता मंच हैं। यातायात मामला तभी वहाँ उपलब्ध होता है जब संबंधित अदालत या विधिक सेवा प्राधिकरण उसे शामिल करे; घोषित पात्रता और सूची ही लागू होती है।',
+        'A Lok Adalat can help settle eligible cases. Ask the court or local legal services authority whether your matter can be included in an announced session.',
+        'लोक अदालत में पात्र मामलों का समझौता हो सकता है। अदालत या स्थानीय विधिक सेवा प्राधिकरण से पूछें कि क्या आपका मामला घोषित सत्र में शामिल हो सकता है।',
       ),
       when: bi(
-        'Check an announced session and your matter’s eligibility first. It is an optional settlement route, not an automatic destination and not a replacement for checking the record.',
-        'पहले घोषित सत्र और अपने मामले की पात्रता जाँचें। यह वैकल्पिक समझौता रास्ता है, कोई पक्का गंतव्य नहीं, और रिकॉर्ड जाँचने का विकल्प भी नहीं।',
+        'Check the local listing and terms. Keep following the deadlines on your notice or court order while you check.',
+        'स्थानीय सूची और शर्तें देखें। इस बीच नोटिस या अदालत के आदेश में दी गई समय-सीमा का पालन करते रहें।',
       ),
     },
   ];
@@ -134,4 +137,9 @@ export function nextRoutes(outcome: Outcome, deadline: { status: ClockStatus; da
 }
 
 /** Every destination this module can produce, for the boundary test. */
-export const officialRouteUrls = [GRIEVANCE_URL, GRIEVANCE_STATUS_URL, VIRTUAL_COURT_URL, LOK_ADALAT_URL] as const;
+export const officialRouteUrls = [
+  GRIEVANCE_URL,
+  GRIEVANCE_STATUS_URL,
+  VIRTUAL_COURT_URL,
+  LOK_ADALAT_URL,
+] as const;

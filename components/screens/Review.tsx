@@ -1,269 +1,27 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect } from 'react';
 import {
-  cases,
+  VEHICLE_FAMILIES,
   canConfirm,
   factLimit,
   factProblem,
+  formatEvent,
+  hasNoticeDetails,
   indiaDate,
-  CaseFact,
-  DemoCase,
-  RULE_167_EFFECTIVE_FROM,
-  deadlineFor,
-  formatDate,
-  ruleClockApplies,
+  invalidNoticeDate,
+  noticeProblem,
+  parseEvent,
   vehicleFamilyLabel,
+  type CaseFact,
+  type DemoCase,
+  type EventFields,
 } from '../../lib/cases';
-import { Language, pick, t } from '../../lib/i18n';
-import { EvidenceWorkbench } from '../EvidenceWorkbench';
-import { Callout, Chip, cx } from '../ui';
-import type { UploadedFiles } from '../../lib/uploads';
-
-const vehicleFamilyOptions = [
-  'Two-wheeler',
-  'Passenger car',
-  'Goods vehicle',
-  'Bus',
-  'Three-wheeler',
-  'Other',
-  'Unknown',
-] as const;
-
-function clarityLabel(clarity: CaseFact['clarity'], language: Language) {
-  if (clarity === 'clear') return t(language, 'Clear source', 'स्पष्ट स्रोत');
-  if (clarity === 'unreviewed') return t(language, 'Clarity not reviewed', 'स्पष्टता नहीं जाँची');
-  return t(language, 'Unclear source', 'अस्पष्ट स्रोत');
-}
-
-function FactRow({
-  fact,
-  language,
-  confirmed,
-  selected,
-  manual,
-  onSelect,
-  onChange,
-  onClarity,
-  onConfirm,
-}: {
-  fact: CaseFact;
-  language: Language;
-  confirmed: boolean;
-  selected: boolean;
-  manual: boolean;
-  onSelect: () => void;
-  onChange: (value: string) => void;
-  onClarity: (clear: boolean) => void;
-  onConfirm: () => void;
-}) {
-  const isFamily = fact.key === 'photoFamily' || fact.key === 'rcFamily';
-  const sourceClear = fact.clarity === 'clear';
-  const problem = fact.value ? factProblem(fact) : null;
-  return (
-    <article
-      onClick={onSelect}
-      aria-labelledby={`name-${fact.key}`}
-      className={cx(
-        'rounded-[var(--radius)] border bg-surface p-4 transition sm:p-5',
-        selected
-          ? 'border-accent shadow-[0_0_0_3px_var(--accent-soft)]'
-          : confirmed
-            ? 'border-good-line'
-            : 'border-line',
-      )}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <label id={`name-${fact.key}`} htmlFor={`fact-${fact.key}`} className="label">
-          {pick(language, fact.label)}
-        </label>
-        {fact.decisive && <Chip tone="accent">{t(language, 'Required', 'ज़रूरी')}</Chip>}
-        <Chip tone={sourceClear ? 'good' : fact.clarity === 'unreviewed' ? 'neutral' : 'bad'}>
-          {clarityLabel(fact.clarity, language)}
-        </Chip>
-      </div>
-      <p className="help mt-0.5 text-ink-3">{pick(language, fact.sourceLabel)}</p>
-      {isFamily ? (
-        <select
-          id={`fact-${fact.key}`}
-          value={fact.value}
-          onChange={(event) => onChange(event.target.value)}
-          onFocus={onSelect}
-          className="field mt-3"
-          aria-describedby={`help-${fact.key}`}
-        >
-          {vehicleFamilyOptions.map((option) => (
-            <option key={option} value={option}>
-              {vehicleFamilyLabel(option, language)}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <input
-          maxLength={factLimit(fact.key)}
-          aria-invalid={!!problem}
-          id={`fact-${fact.key}`}
-          value={fact.value}
-          onChange={(event) => onChange(event.target.value)}
-          onFocus={onSelect}
-          className="field field-mono mt-3"
-          aria-describedby={`help-${fact.key}`}
-          autoComplete="off"
-          spellCheck={false}
-        />
-      )}
-      <p id={`help-${fact.key}`} className={cx('help mt-2', problem && 'text-bad')} aria-live="polite">
-        {pick(language, problem ?? fact.help)}
-      </p>
-      {fact.alternatives?.[0] && (
-        <p className="mt-2 text-sm font-semibold text-warn">
-          {t(language, 'Alternative reading', 'दूसरा संभावित पाठ')}:{' '}
-          <span className="mono">{fact.alternatives[0].value}</span>
-        </p>
-      )}
-
-      <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        {manual && fact.decisive ? (
-          <fieldset className="min-w-0" onClick={(event) => event.stopPropagation()}>
-            <legend className="help mb-1.5">
-              {t(language, 'Is this clear in the original?', 'क्या यह मूल में साफ़ है?')}
-            </legend>
-            <div className="segmented">
-              <button type="button" aria-pressed={sourceClear} onClick={() => onClarity(true)}>
-                {t(language, 'Yes, clear', 'हाँ, साफ़')}
-              </button>
-              <button type="button" aria-pressed={fact.clarity === 'unclear'} onClick={() => onClarity(false)}>
-                {t(language, 'No, unclear', 'नहीं, अस्पष्ट')}
-              </button>
-            </div>
-          </fieldset>
-        ) : (
-          <span />
-        )}
-        <button
-          type="button"
-          disabled={!canConfirm(fact)}
-          aria-pressed={confirmed}
-          onClick={(event) => {
-            event.stopPropagation();
-            onSelect();
-            onConfirm();
-          }}
-          className={cx('btn shrink-0', confirmed ? 'btn-primary' : 'btn-secondary')}
-        >
-          {confirmed
-            ? `✓ ${t(language, 'Confirmed', 'पुष्ट')}`
-            : t(language, 'Confirm this value', 'यह मान पुष्ट करें')}
-        </button>
-      </div>
-    </article>
-  );
-}
-
-function CaseDetailsCard({
-  caseFile,
-  language,
-  onDetail,
-}: {
-  caseFile: DemoCase;
-  language: Language;
-  onDetail: (field: 'challanNumber' | 'issueDate', value: string) => void;
-}) {
-  const duplicate = caseFile.kind === 'duplicate-event';
-  const clock = ruleClockApplies(caseFile.issueDate) ? deadlineFor(caseFile) : null;
-  return (
-    <div className="card-soft p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="h3">{t(language, 'Case details', 'केस विवरण')}</h2>
-        <Chip tone="neutral">
-          {t(language, 'Optional · for the estimate and report', 'वैकल्पिक · अनुमान और रिपोर्ट के लिए')}
-        </Chip>
-      </div>
-      <div className={cx('mt-4 grid gap-4', !duplicate && 'sm:grid-cols-2')}>
-        {!duplicate && (
-          <div>
-            <label htmlFor="case-challan-number" className="label">
-              {t(language, 'Challan number', 'चालान नंबर')}
-            </label>
-            <input
-              maxLength={96}
-              id="case-challan-number"
-              value={caseFile.challanNumber}
-              onChange={(event) => onDetail('challanNumber', event.target.value)}
-              className="field field-mono mt-1.5"
-              placeholder={t(language, 'As printed on the challan', 'जैसा चालान पर छपा है')}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
-        )}
-        <div>
-          <label htmlFor="case-issue-date" className="label">
-            {duplicate
-              ? t(language, 'Issue date of the first challan', 'पहले चालान की जारी तारीख़')
-              : t(language, 'Issue date', 'जारी तारीख़')}
-          </label>
-          <input
-            id="case-issue-date"
-            type="date"
-            max={indiaDate()}
-            value={caseFile.issueDate}
-            onChange={(event) => onDetail('issueDate', event.target.value)}
-            className="field mt-1.5"
-            aria-describedby="case-issue-date-help"
-          />
-        </div>
-      </div>
-      <p id="case-issue-date-help" className={cx('help mt-3', clock && 'font-semibold text-ink')}>
-        {clock
-          ? t(
-              language,
-              `Rule 167 estimate · ${formatDate(clock.date, language)} · ${clock.status === 'open' ? `${clock.daysLeft} days left` : clock.status === 'today' ? 'due today' : 'date passed'}.`,
-              `नियम 167 सुरक्षित तारीख़: ${formatDate(clock.date, language)} · ${clock.status === 'open' ? `${clock.daysLeft} दिन बाकी` : clock.status === 'today' ? 'आज अंतिम दिन' : 'तारीख़ बीत चुकी'}।`,
-            )
-          : caseFile.issueDate > indiaDate()
-            ? t(
-                language,
-                'The issue date is in the future. Check the printed date.',
-                'जारी करने की तारीख़ भविष्य की है। छपी तारीख़ जाँचें।',
-              )
-            : caseFile.issueDate
-              ? t(
-                  language,
-                  `The 45-day clock is calculated only for challans issued on or after ${formatDate(RULE_167_EFFECTIVE_FROM, language)}. Check the official portal for the applicable window.`,
-                  `45 दिन की घड़ी सिर्फ़ ${formatDate(RULE_167_EFFECTIVE_FROM, language)} या उसके बाद जारी चालानों के लिए बनती है। लागू अवधि आधिकारिक पोर्टल पर देखें।`,
-                )
-              : t(
-                  language,
-                  'Add the issue date printed on the challan to see the 45-day estimate. Check the portal for your deadline.',
-                  '45 दिन की भुगतान-या-आपत्ति सुरक्षित तारीख़ देखने के लिए चालान पर छपी जारी तारीख़ भरें।',
-                )}
-      </p>
-    </div>
-  );
-}
-
-function DuplicateEvidencePreview({ caseFile, language }: { caseFile: DemoCase; language: Language }) {
-  const source = caseFile.synthetic ? cases[caseFile.kind] : caseFile;
-  const fact = (key: string) => source.facts.find((item) => item.key === key)?.value;
-  const cards: Array<[string, string | undefined, string | undefined]> = [
-    [t(language, 'First challan', 'पहला चालान'), fact('challanA'), fact('eventA')],
-    [t(language, 'First capture ID', 'पहली कैप्चर आईडी'), fact('captureA'), ''],
-    [t(language, 'Second capture ID', 'दूसरी कैप्चर आईडी'), fact('captureB'), ''],
-    [t(language, 'Second challan', 'दूसरा चालान'), fact('challanB'), fact('eventB')],
-  ];
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {cards.map(([title, value, note]) => (
-        <div key={title} className="card-flat min-w-0 p-4">
-          <p className="help">{title}</p>
-          <p className="mono mt-2 break-all text-lg font-bold">{value || '—'}</p>
-          {note && <p className="help mt-3 wrap-anywhere">{note}</p>}
-        </div>
-      ))}
-    </div>
-  );
-}
+import { pick, t, type Language } from '../../lib/i18n';
+import type { TransmissionState, UploadedFiles } from '../../lib/uploads';
+import { EvidenceWorkbench, Plates } from '../EvidenceWorkbench';
+import { TransferNotice } from '../TransferNotice';
+import { Icon } from '../Icon';
 
 interface ReviewScreenProps {
   caseFile: DemoCase;
@@ -272,7 +30,7 @@ interface ReviewScreenProps {
   selectedKey?: string;
   notice: string;
   files: UploadedFiles;
-  onSelect: (key: string) => void;
+  transmission: TransmissionState;
   onChange: (key: string, value: string) => void;
   onClarity: (key: string, clear: boolean) => void;
   onConfirm: (key: string) => void;
@@ -280,166 +38,361 @@ interface ReviewScreenProps {
   onCompare: () => void;
 }
 
-export function ReviewScreen({
-  caseFile,
+function focusEntry(key: string) {
+  const field = document.getElementById('fact-' + key);
+  if (!field) return;
+  field.closest('details')?.setAttribute('open', '');
+  field.focus({ preventScroll: true });
+  (field.closest('.fact, .notice-box') ?? field).scrollIntoView({ block: 'center' });
+}
+
+function CaptureFields({
+  fact,
   language,
-  confirmed,
-  selectedKey,
-  notice,
-  files,
-  onSelect,
+  description,
   onChange,
-  onClarity,
-  onConfirm,
-  onDetail,
-  onCompare,
-}: ReviewScreenProps) {
-  const decisive = caseFile.facts.filter((fact) => fact.decisive);
-  const confirmedCount = decisive.filter((fact) => confirmed.has(fact.key) && canConfirm(fact)).length;
-  const ready = confirmedCount === decisive.length;
-  const remaining = decisive.find((fact) => !confirmed.has(fact.key) || !canConfirm(fact));
-  const jump = (key: string) => {
-    const field = document.getElementById('fact-' + key);
-    field?.focus({ preventScroll: true });
-    field?.closest('article')?.scrollIntoView({ block: 'start' });
-  };
-  const initialSelection = useRef(selectedKey);
-  useEffect(() => {
-    const target = initialSelection.current;
-    if (!target) return;
-    const frame = requestAnimationFrame(() => jump(target));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  const nextAction = remaining ? (
-    <button type="button" onClick={() => jump(remaining.key)} className="btn btn-primary lg:mt-4 lg:w-full">
-      {t(language, 'Next unchecked field ↓', 'अगला मान ↓')}
-    </button>
-  ) : (
-    <button
-      type="button"
-      onClick={onCompare}
-      className={cx('btn btn-primary lg:mt-4 lg:w-full lg:bg-white lg:text-panel')}
-    >
-      {t(language, 'Run the comparison →', 'तुलना चलाएँ →')}
-    </button>
-  );
-  const cannotDecide = [
-    t(language, 'Whether the challan is legally valid', 'चालान क़ानूनी रूप से वैध है या नहीं'),
-    t(language, 'Why a mismatch occurred', 'बेमेल क्यों हुआ'),
-    t(language, 'Whether a grievance will succeed', 'शिकायत सफल होगी या नहीं'),
-  ];
-
+}: {
+  fact: CaseFact;
+  language: Language;
+  description?: string;
+  onChange: (value: string) => void;
+}) {
+  const values = parseEvent(fact.value);
+  const change = (field: keyof EventFields, value: string) =>
+    onChange(formatEvent({ ...values, [field]: value }));
+  const ids = 'fact-' + fact.key;
+  const fields = [
+    ['date', t(language, 'Date of capture', 'घटना की तारीख़')],
+    ['time', t(language, 'Time (24-hour)', 'समय (24 घंटे)')],
+    ['camera', t(language, 'Camera or location code', 'कैमरा या स्थान कोड')],
+    ['amount', t(language, 'Amount (₹)', 'राशि (₹)')],
+  ] as const;
   return (
-    <div className="container-x py-8 sm:py-12">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="eyebrow">{t(language, 'Step 2 of 4', 'चरण 2 / 4')}</p>
-            {caseFile.synthetic && <Chip tone="warn">{t(language, 'Fictional case', 'काल्पनिक केस')}</Chip>}
-          </div>
-          <h1 className="h1 mt-1">{t(language, 'Check each value.', 'हर मान जाँचें।')}</h1>
-          <p className="lede mt-3 max-w-2xl">
-            {t(
-              language,
-              'Compare each entry with its source, then confirm it. Edits need a fresh confirmation.',
-              'हर मान को मूल रिकॉर्ड से मिलाकर पुष्टि करें। बदलाव के बाद दोबारा पुष्टि करनी होगी।',
-            )}
-          </p>
-        </div>
-        <div className="card-flat hidden shrink-0 px-4 py-3 text-[15px] lg:block" role="status">
-          <span className="text-xl font-bold">
-            {confirmedCount}/{decisive.length}
-          </span>{' '}
-          {t(language, 'required values checked', 'ज़रूरी मान जाँचे')}
-        </div>
-      </div>
+    <div className="event-fields" role="group" aria-labelledby={ids + '-label'}>
+      {fields.map(([key, label]) => (
+        <label key={key}>
+          {label}
+          <input
+            id={key === 'date' ? ids : ids + '-' + key}
+            aria-describedby={[ids + '-label', description].filter(Boolean).join(' ')}
+            type={key === 'date' ? 'date' : 'text'}
+            max={key === 'date' ? indiaDate() : undefined}
+            inputMode={key === 'amount' ? 'decimal' : undefined}
+            className="field"
+            value={values[key]}
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder={key === 'time' ? '18:07:04' : undefined}
+            onChange={(e) => change(key, e.target.value)}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}
 
-      {notice && (
-        <Callout tone="info" role="status" className="mt-6">
-          {notice}
-        </Callout>
-      )}
-
-      <details className="review-sources mt-5">
-        <summary className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-accent-line bg-accent-soft px-4 py-3 font-semibold text-accent-strong">
-          {caseFile.kind === 'duplicate-event'
-            ? t(language, 'View the two records', 'दोनों रिकॉर्ड देखें')
-            : t(language, 'View sources, plate details and dates', 'स्रोत, नंबर और तारीख़ें देखें')}
-          <span aria-hidden>↓</span>
-        </summary>
-        <div className="mt-3">
-          {caseFile.kind === 'duplicate-event' ? (
-            <DuplicateEvidencePreview caseFile={caseFile} language={language} />
+function FactRow({ fact, review }: { fact: CaseFact; review: ReviewScreenProps }) {
+  const { language, caseFile, confirmed, onChange, onClarity, onConfirm } = review;
+  const { key, value, clarity } = fact;
+  const id = 'fact-' + key;
+  const problem = factProblem(fact);
+  const accepted = canConfirm(fact) && confirmed.has(key);
+  const illustrative = caseFile.synthetic && clarity === 'unclear';
+  const event = key.startsWith('event');
+  const family = key.endsWith('Family');
+  const update = (next: string) => onChange(key, next);
+  const showError = clarity !== 'unreviewed' || value.length > factLimit(key) ? problem : null;
+  const hasHint = !caseFile.synthetic || clarity === 'unclear';
+  const description =
+    [showError && id + '-error', hasHint && id + '-hint'].filter(Boolean).join(' ') || undefined;
+  const actionContext = [id + '-label', showError && id + '-error'].filter(Boolean).join(' ');
+  return (
+    <article className="fact" aria-labelledby={id + '-label'}>
+      <div className="fact-name">
+        <h2 id={id + '-label'}>
+          {event || illustrative ? (
+            pick(language, fact.label)
           ) : (
-            <EvidenceWorkbench
-              caseFile={caseFile}
-              language={language}
-              selectedKey={selectedKey}
-              files={files}
-              onSelect={onSelect}
-            />
+            <label htmlFor={id}>{pick(language, fact.label)}</label>
           )}
+        </h2>
+        {accepted && (
+          <span className="confirmed">
+            <Icon name="check" size={17} />
+            {t(language, 'Checked', 'पुष्ट')}
+          </span>
+        )}
+      </div>
+      {hasHint && (
+        <p className="help" id={id + '-hint'}>
+          {pick(language, fact.help)}
+        </p>
+      )}
+      <div className="entry">
+        {illustrative ? (
+          <div id={id} tabIndex={-1} className="uncertain-reading">
+            <span>{family ? vehicleFamilyLabel(value, language) : value}</span>
+            {fact.alternatives?.map((item) => (
+              <span key={item.value}>
+                {' '}
+                {t(language, 'or', 'या')} {item.value}
+              </span>
+            ))}
+          </div>
+        ) : event ? (
+          <CaptureFields fact={fact} language={language} description={description} onChange={update} />
+        ) : family ? (
+          <select
+            id={id}
+            className="select"
+            aria-describedby={description}
+            value={value}
+            onChange={(e) => update(e.target.value)}
+          >
+            {VEHICLE_FAMILIES.map((item) => (
+              <option key={item} value={item}>
+                {vehicleFamilyLabel(item, language)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            type="text"
+            id={id}
+            dir="ltr"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            autoCapitalize="characters"
+            className="field mono"
+            aria-invalid={!!showError}
+            aria-describedby={description}
+            value={value}
+            onChange={(e) => update(e.target.value)}
+          />
+        )}
+        {showError && (
+          <p className="field-error" role="status" id={id + '-error'}>
+            {pick(language, showError)}
+          </p>
+        )}
+        {!caseFile.synthetic && (
+          <div
+            role="group"
+            aria-label={t(language, 'Can you read the source?', 'क्या स्रोत पढ़ सकते हैं?')}
+            className="clarity"
+          >
+            <button
+              aria-describedby={actionContext}
+              aria-pressed={clarity === 'clear'}
+              onClick={() => onClarity(key, true)}
+            >
+              {t(language, 'Yes, clear', 'हाँ, साफ़ है')}
+            </button>
+            <button
+              aria-describedby={actionContext}
+              aria-pressed={clarity === 'unclear'}
+              onClick={() => onClarity(key, false)}
+            >
+              {t(language, 'Unclear or missing', 'अस्पष्ट या नहीं मिला')}
+            </button>
+          </div>
+        )}
+        <button
+          aria-describedby={actionContext}
+          disabled={!canConfirm(fact)}
+          className={accepted ? 'text-button confirm' : 'btn secondary confirm'}
+          onClick={() => onConfirm(key)}
+        >
+          {accepted
+            ? t(language, 'Undo confirmation', 'पुष्टि हटाएँ')
+            : clarity !== 'unclear'
+              ? t(language, 'Confirm this value', 'मान पुष्ट करें')
+              : t(language, 'Confirm as unclear', 'अस्पष्ट के रूप में पुष्टि करें')}
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function NoticeDetails({ caseFile, language, confirmed, onConfirm, onDetail }: ReviewScreenProps) {
+  const two = caseFile.kind === 'duplicate-event';
+  const issue = noticeProblem(caseFile);
+  const invalidDate = invalidNoticeDate(caseFile);
+  const needsCheck = hasNoticeDetails(caseFile);
+  return (
+    <details className="disclosure notice-box" open={needsCheck || undefined}>
+      <summary>
+        {two
+          ? t(language, 'First notice issue date (optional)', 'पहला चालान जारी होने की तारीख़ (वैकल्पिक)')
+          : t(language, 'Notice number and issue date (optional)', 'चालान नंबर और जारी तारीख़ (वैकल्पिक)')}
+      </summary>
+      <p className="help" id="notice-hint">
+        {two
+          ? t(
+              language,
+              'Only use the issue date on the first notice. Leave it blank if you can’t confirm it.',
+              'सिर्फ़ पहले चालान पर लिखी जारी तारीख़ भरें। पुष्टि नहीं कर सकते तो ख़ाली छोड़ें।',
+            )
+          : t(
+              language,
+              'Leave either field blank to exclude it. Confirm any details you keep.',
+              'जो जानकारी नहीं देनी, उसे ख़ाली छोड़ें। भरे हुए विवरण पुष्ट करें।',
+            )}
+      </p>
+      <div className="event-fields mt-3">
+        {!two && (
+          <label>
+            {t(language, 'Challan number', 'चालान नंबर')}
+            <input
+              className="field"
+              id="notice-number"
+              aria-describedby={issue ? 'notice-error notice-hint' : 'notice-hint'}
+              aria-invalid={!!issue && !invalidDate}
+              autoCorrect="off"
+              spellCheck={false}
+              autoComplete="off"
+              value={caseFile.challanNumber}
+              onChange={(e) => onDetail('challanNumber', e.target.value)}
+            />
+          </label>
+        )}
+        <label>
+          {two
+            ? t(language, 'First notice issue date', 'पहला चालान जारी होने की तारीख़')
+            : t(language, 'Issue date', 'जारी तारीख़')}
+          <input
+            type="date"
+            max={indiaDate()}
+            id="notice-date"
+            autoComplete="off"
+            aria-describedby={issue ? 'notice-error notice-hint' : 'notice-hint'}
+            aria-invalid={invalidDate}
+            className="field"
+            value={caseFile.issueDate}
+            onChange={(e) => onDetail('issueDate', e.target.value)}
+          />
+        </label>
+      </div>
+      {issue && (
+        <p role="status" id="notice-error" className="field-error">
+          {pick(language, issue)}
+        </p>
+      )}
+      {needsCheck && (
+        <button
+          id="fact-notice"
+          className="btn secondary mt-4"
+          disabled={!!issue}
+          onClick={() => onConfirm('notice')}
+        >
+          {confirmed.has('notice')
+            ? t(language, 'Undo notice confirmation', 'चालान की पुष्टि हटाएँ')
+            : t(language, 'Confirm notice details', 'चालान विवरण पुष्ट करें')}
+        </button>
+      )}
+    </details>
+  );
+}
+
+export function ReviewScreen(props: ReviewScreenProps) {
+  const { caseFile, language, confirmed, notice, files, transmission, selectedKey, onCompare } = props;
+  const required = caseFile.facts.filter((f) => f.decisive);
+  const unchecked = required.filter((f) => !confirmed.has(f.key) || !canConfirm(f)).map((f) => f.key);
+  const total = required.length + Number(hasNoticeDetails(caseFile));
+  if (hasNoticeDetails(caseFile) && (!confirmed.has('notice') || noticeProblem(caseFile)))
+    unchecked.push('notice');
+  // A direct source link focuses once before paint. Ordinary Back navigation must never
+  // take focus from a new edit to restore a previously visited field.
+  useLayoutEffect(() => {
+    if (selectedKey) focusEntry(selectedKey);
+  }, [selectedKey]);
+  const two = caseFile.kind === 'duplicate-event';
+  const jump = () => {
+    if (unchecked[0] === 'notice' && noticeProblem(caseFile)) {
+      const target =
+        document.getElementById(invalidNoticeDate(caseFile) ? 'notice-date' : 'notice-number') ??
+        document.getElementById('notice-date');
+      target?.closest('details')?.setAttribute('open', '');
+      target?.focus();
+      return;
+    }
+    focusEntry(unchecked[0]);
+  };
+  return (
+    <div className="frame workspace review-page">
+      <header className="page-heading">
+        {caseFile.synthetic && (
+          <p className="status-text">{t(language, 'Fictional case', 'काल्पनिक उदाहरण')}</p>
+        )}
+        <h1>{t(language, 'Check each value', 'हर मान जाँचें')}</h1>
+        <p className="lede">
+          {caseFile.synthetic
+            ? t(
+                language,
+                'Compare the entries with the sample sources. Editing a value clears its confirmation.',
+                'भरे हुए विवरण उदाहरण के स्रोतों से मिलाएँ। मान बदलने पर उसकी पुष्टि हट जाती है।',
+              )
+            : t(
+                language,
+                'Check each entry against the original. If you can’t read it, mark it unclear and confirm.',
+                'हर प्रविष्टि मूल रिकॉर्ड से मिलाएँ। पढ़ न सकें तो अस्पष्ट चुनकर पुष्टि करें।',
+              )}
+        </p>
+      </header>
+      {notice && !caseFile.synthetic && (Object.values(files).some(Boolean) || transmission !== 'none') && (
+        <div className="stack review-notice">
+          <p className="help">{notice}</p>
+          {caseFile.entryMethod === 'manual' && <TransferNotice language={language} state={transmission} />}
         </div>
-      </details>
-      <div className="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <section className="min-w-0 space-y-3">
-          {!caseFile.synthetic && (
-            <CaseDetailsCard caseFile={caseFile} language={language} onDetail={onDetail} />
-          )}
-          {caseFile.facts.map((fact) => (
-            <FactRow
-              key={fact.key}
-              fact={fact}
-              language={language}
-              confirmed={confirmed.has(fact.key)}
-              selected={selectedKey === fact.key}
-              manual={!caseFile.synthetic}
-              onSelect={() => onSelect(fact.key)}
-              onChange={(value) => onChange(fact.key, value)}
-              onClarity={(clear) => onClarity(fact.key, clear)}
-              onConfirm={() => onConfirm(fact.key)}
-            />
+      )}
+      <div className="review-grid">
+        <div className="source-area">
+          <div className="summary-intro">
+            <h2 className="h2">
+              {two
+                ? t(language, 'Notice sources', 'चालान के स्रोत')
+                : t(language, 'Plate comparison', 'नंबरों की तुलना')}
+            </h2>
+            {!two && <Plates language={language} caseFile={caseFile} />}
+            <p className="help">
+              {two
+                ? t(
+                    language,
+                    'Check the image ID separately from the camera code.',
+                    'फ़ोटो आईडी और कैमरा कोड अलग-अलग जाँचें।',
+                  )
+                : t(
+                    language,
+                    'These are your entries. A highlighted difference alone does not establish a finding.',
+                    'ये आपकी प्रविष्टियाँ हैं। सिर्फ़ उभरा हुआ अंतर निष्कर्ष के लिए पर्याप्त नहीं है।',
+                  )}
+            </p>
+          </div>
+          <EvidenceWorkbench
+            caseFile={caseFile}
+            language={language}
+            files={files}
+            confirmed={confirmed}
+            onEdit={focusEntry}
+          />
+        </div>
+        <section className="entries" aria-label={t(language, 'Record entries', 'रिकॉर्ड की प्रविष्टियाँ')}>
+          {!caseFile.synthetic && <NoticeDetails {...props} />}
+          {required.map((fact) => (
+            <FactRow key={fact.key} fact={fact} review={props} />
           ))}
         </section>
-        <aside className="hidden lg:block lg:sticky lg:top-[132px] lg:self-start">
-          <div className={cx('rounded-[var(--radius)] p-5', ready ? 'card-dark' : 'card-soft')}>
-            <p className={cx('text-sm font-semibold', ready ? 'text-white/70' : 'text-ink-2')}>
-              {t(language, 'Review progress', 'जाँच की प्रगति')}
-            </p>
-            <h2 className="h2 mt-1">
-              {ready
-                ? t(language, 'Ready to compare', 'तुलना के लिए तैयार')
-                : t(language, 'More values to check', 'कुछ मान जाँचना बाकी है')}
-            </h2>
-            <p className={cx('help mt-2', ready && 'text-white/70')}>
-              {t(
-                language,
-                'Confirm each required field, even if you need to mark it unclear. You can change it later.',
-                'हर ज़रूरी फ़ील्ड की पुष्टि करें, भले ही आप उसे अस्पष्ट चिह्नित करें। इसे बाद में बदल सकते हैं।',
-              )}
-            </p>
-            {nextAction}
-          </div>
-          <div className="card-flat mt-3 p-5">
-            <h3 className="h3">{t(language, 'What this cannot decide', 'यह क्या तय नहीं कर सकता')}</h3>
-            <ul className="mt-2 space-y-1.5 text-[15px] text-ink-2">
-              {cannotDecide.map((item) => (
-                <li key={item}>· {item}</li>
-              ))}
-            </ul>
-          </div>
-        </aside>
-      </div>
-
-      <div className="sticky-bar -mx-4 mt-4 px-4 py-3 sm:-mx-6 sm:px-6 lg:hidden">
-        <div className="flex items-center justify-between gap-2">
-          <p role="status" className="text-sm">
-            <span className="font-bold">
-              {confirmedCount}/{decisive.length}
-            </span>{' '}
-            {t(language, 'confirmed', 'पुष्ट')}
-          </p>
-          {nextAction}
+        <div className="compare-bar">
+          <span role="status">
+            {total - unchecked.length}/{total} {t(language, 'confirmed', 'पुष्ट')}
+          </span>
+          <button className="btn primary" onClick={unchecked.length ? jump : onCompare}>
+            {unchecked.length
+              ? t(language, 'Next unchecked field', 'अगला अपुष्ट मान')
+              : t(language, 'Run the comparison', 'तुलना चलाएँ')}
+          </button>
         </div>
       </div>
     </div>

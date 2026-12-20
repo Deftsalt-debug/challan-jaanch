@@ -1,10 +1,10 @@
 import { jsPDF } from 'jspdf';
-import { pick, t } from './i18n';
-import type { Packet } from './packet';
+import { pick, t } from './i18n.ts';
+import type { Packet } from './packet.ts';
 
-const ink = '#192c32';
-const accent = '#146456';
-const subtle = '#495c60';
+const ink = '#102342';
+const accent = '#124ccd';
+const subtle = '#465a76';
 const margin = 17;
 const column = 210 - 2 * margin;
 
@@ -51,14 +51,20 @@ function unicodeLines(text: string, size: number, bold: boolean, colour: string,
 
 export async function makePdf(packet: Packet): Promise<Blob> {
   const { language } = packet;
+  const masked = packet.packetMode === 'redacted';
   if (typeof document !== 'undefined') await document.fonts.ready;
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true, putOnlyUsedFonts: true });
-  pdf.setProperties({ title: 'Challan Jaanch | Evidence summary', author: 'Challan Jaanch' });
+  pdf.setProperties({
+    title: t(language, 'Challan Jaanch | Evidence summary', 'चालान जाँच | साक्ष्य सारांश'),
+    author: 'Challan Jaanch',
+  });
   pdf.setLanguage(language);
   let y = 0;
   function header() {
     pdf.setFillColor(accent);
-    pdf.rect(margin, 12, 8, 2, 'F');
+    pdf.rect(margin, 12, 5, 2, 'F');
+    pdf.setFillColor('#ffbf26');
+    pdf.rect(margin + 6, 12, 2, 2, 'F');
     pdf.setFont('helvetica', 'bold').setFontSize(10).setTextColor(accent);
     pdf.text('CHALLAN JAANCH', margin + 11, 14.4);
     pdf.setFont('courier', 'normal').setFontSize(9).setTextColor(subtle);
@@ -71,35 +77,53 @@ export async function makePdf(packet: Packet): Promise<Blob> {
       header();
     }
   }
-  function text(value: string, size = 10.5, bold = false, colour = ink, indent = 0) {
+  function block(value: string, width: number, size: number, bold: boolean, colour: string) {
     const lineHeight = size * 0.6;
-    const width = column - indent;
-    pdf
-      .setFont('helvetica', bold ? 'bold' : 'normal')
-      .setFontSize(size)
-      .setTextColor(colour);
-    const unicode = /[^\u0020-\u007e\u00a0-\u00ff\u2022\u2010-\u2014\u2018-\u201d]/u.test(value);
+    const font = () =>
+      pdf
+        .setFont('helvetica', bold ? 'bold' : 'normal')
+        .setFontSize(size)
+        .setTextColor(colour);
+    font();
+    // Helvetica has no rupee glyph. The ISO currency code keeps the complete
+    // camera details and amount selectable when the source is in Latin script.
+    const printable = value.replaceAll('₹', 'INR ');
+    const unicode = /[^\u0020-\u007e\u00a0-\u00ff\u2022\u2010-\u2014\u2018-\u201d]/u.test(printable);
     const lines: string[] = unicode
-      ? unicodeLines(value, size, bold, colour, width)
-      : pdf.splitTextToSize(value, width - 1);
-    for (const line of lines) {
-      room(lineHeight);
-      if (unicode) pdf.addImage(line, 'PNG', margin + indent, y, width, lineHeight, undefined, 'FAST');
-      else {
-        pdf
-          .setFont('helvetica', bold ? 'bold' : 'normal')
-          .setFontSize(size)
-          .setTextColor(colour);
-        pdf.text(line, margin + indent, y + size * 0.412);
-      }
-      y += lineHeight;
-    }
+      ? unicodeLines(printable, size, bold, colour, width)
+      : pdf.splitTextToSize(printable, width - 1);
+    return {
+      height: lines.length * lineHeight,
+      draw(x: number) {
+        font();
+        lines.forEach((line, index) => {
+          const top = y + index * lineHeight;
+          if (unicode) pdf.addImage(line, 'PNG', x, top, width, lineHeight, undefined, 'FAST');
+          else pdf.text(line, x, top + size * 0.412);
+        });
+      },
+    };
+  }
+  function text(value: string, size = 10.5, bold = false, colour = ink) {
+    const content = block(value, column, size, bold, colour);
+    room(content.height);
+    content.draw(margin);
+    y += content.height;
+  }
+  function row(label: string, value: string) {
+    const left = block(label, 64, 10, false, subtle);
+    const right = block(value, column - 68, 11, true, ink);
+    const height = Math.max(left.height, right.height) + 2;
+    room(height);
+    left.draw(margin);
+    right.draw(margin + 68);
+    y += height;
   }
   function divider() {
     room(15);
     y += 3;
     pdf
-      .setDrawColor('#b8c7c2')
+      .setDrawColor('#bdcfe5')
       .setLineWidth(0.25)
       .line(margin, y, 210 - margin, y);
     y += 4;
@@ -108,7 +132,7 @@ export async function makePdf(packet: Packet): Promise<Blob> {
   text(t(language, 'Evidence summary', 'साक्ष्य सारांश'), 20, true);
   text(
     packet.synthetic
-      ? t(language, 'Synthetic example · No real case', 'नकली उदाहरण · असली मामला नहीं')
+      ? t(language, 'Fictional example. Do not submit.', 'काल्पनिक उदाहरण। जमा न करें।')
       : t(
           language,
           'Prepared by the citizen · Independent of the issuing authority',
@@ -119,53 +143,79 @@ export async function makePdf(packet: Packet): Promise<Blob> {
     accent,
   );
   text(
-    packet.packetMode === 'redacted'
+    masked
       ? t(
           language,
-          'Masked identifiers. Check before sharing.',
-          'पहचान नंबर छिपाए गए हैं। साझा करने से पहले जाँचें।',
+          'Masked identifiers · Case dates withheld · Check before sharing',
+          'पहचान नंबर और मामले की तारीख़ें छिपाई गई हैं। साझा करने से पहले जाँचें।',
         )
       : t(language, 'Private · Full identifiers included', 'निजी · पूरे पहचान नंबर शामिल हैं'),
     10,
     true,
-    '#95441d',
+    subtle,
   );
   divider();
-  text(`${t(language, 'Challan', 'चालान')}    ${packet.number}`, 11, true);
-  if (packet.plate) text(`${t(language, 'Registration', 'पंजीकरण')}    ${packet.plate}`);
-  text(`${t(language, 'Issue date', 'जारी तारीख़')}    ${packet.issue}`);
-  divider();
-  for (const [index, claim] of packet.claims.entries()) {
-    room(39);
-    text(`0${index + 1}    ${claim.title}`, 12.5, true, accent);
-    text(pick(language, claim.statement), 11, false, ink, 8);
-    text(`${claim.id}   /   ${claim.anchors.join(' + ')}`, 9, true, subtle, 8);
-    for (const limit of claim.limits) text(pick(language, limit), 9.5, false, subtle, 8);
-    y += 4;
+  if (masked || !packet.duplicate) {
+    row(
+      packet.duplicate ? t(language, 'Challans', 'दोनों चालान') : t(language, 'Challan', 'चालान'),
+      packet.number,
+    );
   }
-  room(53);
+  if (masked && packet.plate) row(t(language, 'Registration', 'पंजीकरण'), packet.plate);
+  if (!masked) {
+    row(
+      packet.duplicate
+        ? t(language, 'First notice issue date', 'पहला चालान जारी होने की तारीख़')
+        : t(language, 'Issue date', 'जारी तारीख़'),
+      packet.issue,
+    );
+    for (const { label, value } of packet.sourceFacts) row(label, value);
+  }
   divider();
-  text(`${t(language, 'Rule 167 estimate', 'नियम 167 का अनुमान')}    ${packet.estimate}`, 11.5, true);
-  if (packet.duplicate)
+  for (const claim of packet.claims) {
+    const title = block(claim.title, column - 32, 13.5, true, accent);
+    const statement = block(pick(language, claim.statement), column, 11.5, false, ink);
+    const limits = claim.limits.map((limit) => block(pick(language, limit), column, 10, false, subtle));
+    const content = [title, statement, ...limits];
+    room(content.reduce((height, item) => height + item.height, 0));
+    pdf.setFont('courier', 'bold').setFontSize(9).setTextColor(subtle);
+    pdf.text(claim.id, 210 - margin, y + 5, { align: 'right' });
+    for (const item of content) {
+      item.draw(margin);
+      y += item.height;
+    }
+    y += 5;
+  }
+  room(packet.hasEstimate ? 58 : 35);
+  divider();
+  if (packet.hasEstimate) {
+    text(`${t(language, 'Rule 167 estimate', 'नियम 167 का अनुमान')}    ${packet.estimate}`, 11.5, true);
+    if (packet.duplicate) {
+      text(t(language, 'This estimate covers the first notice only.', 'अनुमान सिर्फ़ पहले चालान के लिए है।'), 9.5);
+    }
     text(
       t(
         language,
-        'First notice only. Check each notice separately.',
-        'सिर्फ़ पहला चालान। हर चालान अलग से जाँचें।',
+        'This illustration adds 45 days to the issue date. The actual deadline may differ.',
+        'यह अनुमान जारी तारीख़ में 45 दिन जोड़कर निकाला गया है। असली समय-सीमा अलग हो सकती है।',
       ),
       9.5,
+      false,
+      subtle,
     );
+    text('CMVR Rule 167 · G.S.R. 48(E) · Gazette of India, 21 January 2026', 9, false, subtle);
+    y += 2;
+  }
   text(
     t(
       language,
-      'The 45-day illustration uses the issue date. Confirm the deadline and state procedure with the issuing authority.',
-      '45 दिन का अनुमान जारी तारीख़ से है। सही समय-सीमा और राज्य की प्रक्रिया जारी करने वाले विभाग से जाँचें।',
+      'Check each notice and confirm the deadline and state procedure with the issuing authority.',
+      'हर चालान जाँचें। समय-सीमा और राज्य की प्रक्रिया जारी करने वाले विभाग से पुष्ट करें।',
     ),
     9.5,
     false,
     subtle,
   );
-  text('CMVR Rule 167 · G.S.R. 48(E) · Gazette of India, 21 January 2026', 9, false, subtle);
   y += 3;
   text(
     t(

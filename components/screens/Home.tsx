@@ -1,146 +1,193 @@
 'use client';
 
-import { cases } from '../../lib/cases';
+import { useThemeChoice } from '../../lib/use-theme';
+import { cases } from '../../lib/sample-cases';
 import { type Language, pick, t } from '../../lib/i18n';
-import { PaymentHelp } from '../PaymentHelp';
-import { ExampleSlip } from '../ExampleSlip';
+import { Icon, type IconName } from '../Icon';
 
-interface HomeProps {
+type HomeProps = {
   language: Language;
   onStartCase: (id: string) => void;
   onUpload: () => void;
-  onScam: () => void;
+  onPayment: () => void;
+  onDates: () => void;
+  onMask: () => void;
+  resume?: () => void;
+  onDelete: () => void;
+};
+
+function ToolRow({
+  icon,
+  title,
+  description,
+  onClick,
+}: {
+  icon: IconName;
+  title: string;
+  description: string;
+  onClick: () => void;
+}) {
+  return (
+    <button className="tool-row" onClick={onClick}>
+      <Icon name={icon} size={25} />
+      <span>
+        <strong>{title}</strong>
+        <span>{description}</span>
+      </span>
+      <Icon name="next" size={18} />
+    </button>
+  );
 }
 
-export function Home({ language, onStartCase, onUpload, onScam }: HomeProps) {
+export function Home({
+  language,
+  onStartCase,
+  onUpload,
+  onPayment,
+  onDates,
+  onMask,
+  resume,
+  onDelete,
+}: HomeProps) {
+  const [theme] = useThemeChoice();
+  const night = theme === 'system' ? '(prefers-color-scheme: dark)' : theme === 'dark' ? 'all' : 'not all';
+  const sizes = '(max-width: 720px) 100vw, (max-width: 1104px) 57vw, min(62vw, 1088px)';
+  const samples = [
+    {
+      key: 'wrong-vehicle',
+      icon: 'car',
+      detail: t(language, 'A different plate and vehicle type', 'नंबर और वाहन का प्रकार अलग हैं'),
+    },
+    {
+      key: 'ambiguous-photo',
+      icon: 'photo',
+      detail: t(language, 'One digit is hard to read', 'एक अंक पढ़ना मुश्किल है'),
+    },
+    {
+      key: 'duplicate-event',
+      icon: 'copies',
+      detail: t(language, 'Two notices share a camera record', 'दो चालान में एक ही कैमरे का रिकॉर्ड है'),
+    },
+  ] as const;
   return (
     <>
-      <section className="container-x landing">
-        <div className="landing-intro">
-          <p className="kicker">{t(language, 'Independent eChallan check', 'स्वतंत्र ई-चालान जाँच')}</p>
-          <h1>
-            {language === 'hi' ? (
-              <>
-                क्या चालान आपके <span>रिकॉर्ड से मेल खाता है?</span>
-              </>
-            ) : (
-              <>
-                Does this challan <span>match your records?</span>
-              </>
-            )}
-          </h1>
-          <p className="landing-description">
-            {t(
-              language,
-              'Compare a number plate and vehicle type, look for a duplicate or check a message for signs of a scam.',
-              'नंबर प्लेट और वाहन का प्रकार मिलाएँ, दोहरे चालान की जाँच करें या संदेश में ठगी के संकेत पहचानें।',
-            )}
-          </p>
-          <div className="landing-actions">
-            <button onClick={onUpload} className="btn btn-primary btn-lg">
-              {t(language, 'Check my challan', 'मेरा चालान जाँचें')}
-              <span aria-hidden>→</span>
-            </button>
-            <button onClick={onScam} className="btn btn-secondary btn-lg">
-              <svg
-                aria-hidden
-                viewBox="0 0 24 24"
-                width="19"
-                height="19"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-              >
-                <path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2ZM7 8h10M7 13h6" />
-              </svg>
-              {t(language, 'Check a message', 'संदेश जाँचें')}
-            </button>
-          </div>
-          <p className="local-note">
-            <svg
-              aria-hidden
-              viewBox="0 0 18 20"
-              width="15"
-              height="18"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-            >
-              <rect x="2" y="8" width="14" height="11" rx="2" />
-              <path d="M5 8V5a4 4 0 1 1 8 0v3M9 12v3" />
-            </svg>
-            {t(
-              language,
-              'Manual checks stay in this tab. Sending files for AI reading needs your permission.',
-              'ख़ुद की गई जाँच इसी टैब में रहती है। AI से फ़ाइलें पढ़वाने के लिए आपकी अनुमति चाहिए।',
-            )}
-          </p>
+      {resume && (
+        <div className="frame draft-banner">
+          <p>{t(language, 'Your unfinished case is still in this tab.', 'आपका अधूरा केस इसी टैब में है।')}</p>
+          <button className="btn primary" onClick={resume}>
+            {t(language, 'Resume case', 'केस जारी रखें')}
+          </button>
+          <button className="text-button delete" onClick={onDelete}>
+            {t(language, 'Delete case', 'केस मिटाएँ')}
+          </button>
         </div>
-        <ExampleSlip language={language} onClick={() => onStartCase('wrong-vehicle')} />
-        <PaymentHelp language={language} />
-      </section>
-      <section className="case-library">
-        <div className="container-x library-grid">
-          <div>
-            <h2 className="h2">{t(language, 'Try a sample case', 'उदाहरण से समझें')}</h2>
-            <p className="help mt-2">
+      )}
+      <section className="road">
+        <div className="frame road-layout">
+          <div className="road-copy">
+            <h1>{t(language, 'Check your eChallan', 'अपना ई‑चालान जाँचें')}</h1>
+            <p>
               {t(
                 language,
-                'Use fictional records to see which differences you can document and when a photo is too blurry to tell.',
-                'काल्पनिक रिकॉर्ड से जानें कि किन फ़र्क़ों को दर्ज किया जा सकता है और कब धुँधली फ़ोटो से कुछ तय नहीं किया जा सकता।',
+                'Compare a traffic notice with your vehicle records or check if two challans cover the same incident.',
+                'चालान को अपने वाहन के रिकॉर्ड से मिलाएँ या जाँचें कि कहीं एक ही घटना के दो चालान तो नहीं बने।',
               )}
             </p>
-          </div>
-          <div>
-            {Object.values(cases).map((fixture, index) => (
-              <button key={fixture.id} className="sample-row" onClick={() => onStartCase(fixture.kind)}>
-                <span className="mono">0{index + 1}</span>
-                <span>{pick(language, fixture.title)}</span>
-                <span aria-hidden>→</span>
+            <div className="road-actions">
+              <button onClick={onUpload} className="btn primary">
+                <Icon name="scan" size={22} />
+                {t(language, 'Check my challan', 'मेरा चालान जाँचें')}
               </button>
-            ))}
+              <button onClick={() => onStartCase('wrong-vehicle')} className="btn secondary">
+                <Icon name="play" size={16} />
+                {t(language, 'Try the demo', 'डेमो देखें')}
+              </button>
+            </div>
+            <span className="privacy-line">
+              <Icon name="lock" size={17} />
+              {t(language, 'Manual checks stay in this tab', 'ख़ुद भरी जानकारी इसी टैब में रहती है')}
+            </span>
           </div>
         </div>
+        <picture className="road-art">
+          <source
+            type="image/avif"
+            media={night}
+            srcSet="/coast-night-small.avif 800w, /coast-night.avif 1536w"
+            sizes={sizes}
+          />
+          <source
+            type="image/webp"
+            media={night}
+            srcSet="/coast-night-small.webp 800w, /coast-night.webp 1536w"
+            sizes={sizes}
+          />
+          <source
+            type="image/avif"
+            srcSet="/coast-road-small.avif 800w, /coast-road.avif 1536w"
+            sizes={sizes}
+          />
+          <img
+            width="1536"
+            height="1024"
+            fetchPriority="high"
+            src="/coast-road.webp"
+            srcSet="/coast-road-small.webp 800w, /coast-road.webp 1536w"
+            sizes={sizes}
+            alt={t(
+              language,
+              'AI illustration of the blue car from the fictional example on a Mumbai road, plate ZZ 00 CJ 0001.',
+              'मुंबई की सड़क पर काल्पनिक उदाहरण की नीली कार, नंबर ZZ 00 CJ 0001। चित्र AI से बना है।',
+            )}
+          />
+        </picture>
       </section>
-      <div className="container-x about-checks">
-        <details>
-          <summary>{t(language, 'What can this check tell me?', 'इस जाँच से क्या पता चलता है?')}</summary>
-          <p>
-            {t(
+      <div className="frame home-tools">
+        <section>
+          <h2 className="h2">{t(language, 'Quick tools', 'काम के टूल')}</h2>
+          <ToolRow
+            icon="receipt"
+            onClick={onPayment}
+            title={t(language, 'Already paid?', 'भुगतान कर चुके हैं?')}
+            description={t(
               language,
-              'Confirm each value against your records. If the comparison finds a clear mismatch, you can download a summary with the supporting facts. Only the issuing authority can confirm validity and next steps. This app cannot pay or file anything.',
-              'अपने रिकॉर्ड से हर मान की पुष्टि करें। यदि तुलना में स्पष्ट अंतर मिले तो आप तथ्यों का सार डाउनलोड कर सकते हैं। वैधता और अगले कदम की पुष्टि जारी करने वाला विभाग ही कर सकता है। यहाँ भुगतान या शिकायत दर्ज नहीं होती।',
+              'Find a receipt or follow up on a debit',
+              'रसीद ढूँढें या कटे पैसे की स्थिति जाँचें',
             )}
-          </p>
-          <p>
-            {t(
+          />
+          <ToolRow
+            icon="date"
+            onClick={onDates}
+            title={t(language, 'Check an issue date', 'जारी तारीख़ जाँचें')}
+            description={t(
               language,
-              'Messages are checked as plain text. Links stay closed. No result can verify the sender. Never enter passwords, payment details or one-time codes.',
-              'संदेश सादे पाठ की तरह जाँचे जाते हैं। लिंक नहीं खोले जाते। जाँच भेजने वाले की पहचान की पुष्टि नहीं कर सकती। पासवर्ड, भुगतान का विवरण या OTP कभी न भरें।',
+              'Check the 45-day estimate and save a date',
+              '45 दिन का अनुमान देखें और तारीख़ सहेजें',
             )}
-          </p>
-        </details>
-        <details>
-          <summary>
-            {t(language, 'Where does the 45-day estimate come from?', '45 दिनों का अनुमान कहाँ से आता है?')}
-          </summary>
-          <p>
-            {t(
+          />
+          <ToolRow
+            icon="mask"
+            onClick={onMask}
+            title={t(language, 'Hide personal details', 'निजी जानकारी छिपाएँ')}
+            description={t(
               language,
-              'The ministry reported about 3.93 crore challans and 3.07 lakh complaints for 2025. Its March 2026 answer describes a 45-day window under Rule 167. Check your notice, the official portal and the issuing state’s procedure before relying on any date.',
-              'मंत्रालय ने 2025 में लगभग 3.93 करोड़ चालान और 3.07 लाख शिकायतें दर्ज होने की जानकारी दी। मार्च 2026 के उत्तर में नियम 167 के अंतर्गत 45 दिनों का उल्लेख है। किसी भी तारीख़ पर भरोसा करने से पहले अपना चालान, आधिकारिक पोर्टल और संबंधित राज्य की प्रक्रिया जाँचें।',
+              'Cover details on a photo or PDF page',
+              'फ़ोटो या PDF पेज पर निजी जानकारी ढकें',
             )}
-          </p>
-          <a
-            href="https://sansad.in/getFile/annex/270/AU3764_TntZ75.pdf?source=pqars"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t(language, 'Rajya Sabha answer, 25 March 2026 ↗', 'राज्यसभा उत्तर, 25 मार्च 2026 ↗')}
-          </a>
-        </details>
+          />
+        </section>
+        <section>
+          <h2 className="h2">{t(language, 'Try a sample case', 'उदाहरण से समझें')}</h2>
+          {samples.map(({ key, icon, detail }) => (
+            <ToolRow
+              key={key}
+              icon={icon}
+              onClick={() => onStartCase(key)}
+              title={pick(language, cases[key].title)}
+              description={detail}
+            />
+          ))}
+        </section>
       </div>
     </>
   );

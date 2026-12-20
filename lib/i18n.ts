@@ -37,6 +37,17 @@ export function bi(en: string, hi: string): Bilingual {
   return { en, hi };
 }
 
+/** Use the same source names throughout selection, editing and review. */
+export function recordLabels(language: Language, duplicate: boolean) {
+  return {
+    challan: duplicate ? t(language, 'First challan', 'पहला चालान') : t(language, 'Challan', 'चालान'),
+    vehicle: duplicate
+      ? t(language, 'Second challan', 'दूसरा चालान')
+      : t(language, 'Vehicle record', 'वाहन रिकॉर्ड'),
+    supporting: t(language, 'Supporting file', 'अतिरिक्त फ़ाइल'),
+  };
+}
+
 export const LANGUAGE_STORAGE_KEY = 'challan-jaanch:language';
 
 export function isLanguage(value: unknown): value is Language {

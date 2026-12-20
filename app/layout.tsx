@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/public-sans';
-import '@fontsource-variable/newsreader';
 import '@fontsource-variable/noto-sans-devanagari';
 import './globals.css';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://challan-jaanch.deftsalt.chatgpt.site'),
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || 'https://challan-jaanch.krishpurohit.chatgpt.site',
+  ),
   title: 'Challan Jaanch · Compare traffic notices and check messages',
   description:
     'Compare Indian eChallan records, check messages for warning signs and follow up on pending payments.',
@@ -14,8 +15,9 @@ export const metadata: Metadata = {
   icons: {
     icon: [{ url: '/favicon.png', type: 'image/png', sizes: '128x128' }],
     shortcut: '/favicon.png',
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
-  robots: { index: true, follow: true },
+  robots: { index: false, follow: false },
   openGraph: {
     type: 'website',
     title: 'Challan Jaanch · Compare traffic notices and check messages',
@@ -41,8 +43,8 @@ const themeScript = `try{var t=localStorage.getItem('challan-jaanch:theme');if(t
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f8f7f1' },
-    { media: '(prefers-color-scheme: dark)', color: '#101d1c' },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0c1627' },
   ],
   colorScheme: 'light dark',
 };
@@ -54,12 +56,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {/* Applies a stored theme before first paint so a dark-theme visitor never sees a light flash. */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="antialiased">
-        <a href="#main-content" className="skip-link">
-          Skip to main content · मुख्य सामग्री पर जाएँ
-        </a>
-        {children}
-      </body>
+      <body className="antialiased">{children}</body>
     </html>
   );
 }

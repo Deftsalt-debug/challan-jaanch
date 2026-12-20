@@ -1,6 +1,8 @@
 import { button, demoPacket, expect, fits, test } from './session';
 
-test('both actions fit 320 px, help restores focus and preferences survive a failed write', async ({ app }) => {
+test('both actions fit 320 px, help restores focus and preferences survive a failed write', async ({
+  app,
+}) => {
   await app.evaluate(() => {
     localStorage.setItem('challan-jaanch:language', 'en');
     localStorage.setItem('challan-jaanch:theme', 'light');
@@ -63,9 +65,9 @@ test('suspicious text remains inert, does not persist and can be cleared after a
   await expect(message).toHaveValue('');
   await expect(report).toHaveCount(0);
   await expect(app.locator('a[href="tel:1930"]')).toHaveCount(0);
-  expect(await app.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state]))).not.toContain(
-    'private-guid',
-  );
+  expect(
+    await app.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state])),
+  ).not.toContain('private-guid');
   expect(destinations).toEqual([]);
 });
 
@@ -126,4 +128,17 @@ test('the built Worker serves the manifest, real icons, licences and document pr
   expect(icon.headers()['content-type']).toContain('image/png');
   const licences = await app.request.get('/font-licenses.txt');
   expect(await licences.text()).toMatch(/SIL OPEN FONT LICENSE/i);
+});
+
+test('a missing address has an accessible Hindi recovery path with no restored case', async ({ app }) => {
+  await button(app, /Switch to Hindi/).click();
+  await expect(app.locator('html')).toHaveAttribute('lang', 'hi-IN');
+  const response = await app.goto('/missing-example');
+  expect(response?.status()).toBe(404);
+  await expect(app.locator('html')).toHaveAttribute('lang', 'hi-IN');
+  await expect(app.getByRole('heading', { name: /इस पते पर कोई केस नहीं/ })).toBeVisible();
+  await app.getByRole('link', { name: /चालान जाँच पर लौटें/ }).click();
+  await expect(app.locator('.road')).toBeVisible();
+  await expect(app.locator('.draft-banner')).toHaveCount(0);
+  await fits(app);
 });

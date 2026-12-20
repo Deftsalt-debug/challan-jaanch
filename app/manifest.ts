@@ -7,8 +7,12 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Compare Indian traffic notices and check messages for signs of a scam.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#f8f7f1',
-    theme_color: '#006655',
-    icons: [{ src: '/favicon.png', sizes: '128x128', type: 'image/png' }],
+    background_color: '#ffffff',
+    theme_color: '#124ccd',
+    icons: [
+      { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
   };
 }

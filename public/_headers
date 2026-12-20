@@ -1,8 +1,5 @@
-# Kept in exact agreement with the `headers()` block in next.config.ts.
-# The current host honours next.config.ts; this file is the fallback for a
-# static host that reads _headers instead. If the two ever disagree, whichever
-# one the platform happens to honour silently changes the security posture, so
-# change them together.
+# Keep these static asset headers aligned with the Worker response headers
+# in next.config.ts. Only hosts with _headers support use this fallback.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY

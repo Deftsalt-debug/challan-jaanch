@@ -1,24 +1,19 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/Modal';
-import { HowItWorksDrawer } from '../components/ProductGuide';
-import { ScamShield } from '../components/ScamShield';
 import { Shell } from '../components/Shell';
 import { Home } from '../components/screens/Home';
-import { PacketScreen } from '../components/screens/Packet';
-import { ResultScreen } from '../components/screens/Result';
-import { ReviewScreen } from '../components/screens/Review';
-import { ProcessingScreen, UploadScreen, type ProcessingMode } from '../components/screens/Upload';
+import type { ProcessingMode } from '../components/screens/Upload';
 import { assessCase, cases, cloneCase, type ManualCaseKind } from '../lib/cases';
-import { prepareCase } from '../lib/case-preparation';
-import { guideText } from '../lib/guide-text';
-import { bi, localeTag, pick, t, type Bilingual } from '../lib/i18n';
+import { bi, pick, recordLabels, t, type Bilingual } from '../lib/i18n';
 import { useJourney } from '../lib/use-journey';
 import { useLanguage } from '../lib/use-language';
 import { changeReview, startReview, type Review, type ReviewAction, type Stage } from '../lib/workflow';
 import {
   fileIssue,
+  mergeTransmission,
+  fitsExtractionLimit,
   selectedUploads,
   type FileHashes,
   type TransmissionState,
@@ -26,6 +21,33 @@ import {
   type UploadedFiles,
 } from '../lib/uploads';
 
+const UploadScreen = lazy(() =>
+  import('../components/screens/Upload').then((m) => ({ default: m.UploadScreen })),
+);
+const ProcessingScreen = lazy(() =>
+  import('../components/screens/Upload').then((m) => ({ default: m.ProcessingScreen })),
+);
+const HowItWorksDrawer = lazy(() =>
+  import('../components/ProductGuide').then((m) => ({ default: m.HowItWorksDrawer })),
+);
+const OfficialLinks = lazy(() =>
+  import('../components/ProductGuide').then((m) => ({ default: m.OfficialLinks })),
+);
+const ReviewScreen = lazy(() =>
+  import('../components/screens/Review').then((m) => ({ default: m.ReviewScreen })),
+);
+const ResultScreen = lazy(() =>
+  import('../components/screens/Result').then((m) => ({ default: m.ResultScreen })),
+);
+const PacketScreen = lazy(() =>
+  import('../components/screens/Packet').then((m) => ({ default: m.PacketScreen })),
+);
+const ScamShield = lazy(() => import('../components/ScamShield').then((m) => ({ default: m.ScamShield })));
+const PaymentHelp = lazy(() => import('../components/PaymentHelp').then((m) => ({ default: m.PaymentHelp })));
+const DateTool = lazy(() => import('../components/DateTool').then((m) => ({ default: m.DateTool })));
+const PhotoMask = lazy(() => import('../components/PhotoMask').then((m) => ({ default: m.PhotoMask })));
+
+type Tool = 'guide' | 'services' | 'date' | 'mask';
 type Pending = { kind: 'home' } | { kind: 'sample'; id: string } | { kind: 'change'; apply: () => void };
 const failedRead = bi(
   'This file could not be read as a JPG, PNG or PDF. Replace it or remove it to enter fields by hand.',
@@ -41,7 +63,8 @@ export default function HomePage() {
   const [uploadError, setUploadError] = useState<Bilingual | null>(null);
   const [notice, setNotice] = useState<Bilingual | null>(null);
   const [processingMode, setProcessingMode] = useState<ProcessingMode>('local');
-  const [guideOpen, setGuideOpen] = useState(false);
+  const [tool, openTool] = useState<Tool | null>(null);
+  const closeTool = () => openTool(null);
   const [aiConsent, setAiConsent] = useState(false);
   const [manualKind, setManualKind] = useState<ManualCaseKind>('wrong-vehicle');
   const [transmission, setTransmission] = useState<TransmissionState>('none');
@@ -49,28 +72,24 @@ export default function HomePage() {
   const request = useRef<AbortController | null>(null);
   const assessment = useMemo(() => (review ? assessCase(review.caseFile, review.confirmed) : null), [review]);
   const hasDraft = !!review && !review.caseFile.synthetic;
-  const hasWork = hasDraft || selectedUploads(files).length > 0;
+  const hasWork = hasDraft || selectedUploads(files).length > 0 || transmission !== 'none';
   const cancel = () => {
+    setSelectedKey(undefined);
     request.current?.abort();
     request.current = null;
     setAiConsent(false);
     setPending(null);
-    setGuideOpen(false);
+    closeTool();
   };
   const { stage, go } = useJourney(assessment, cancel);
 
   useEffect(() => () => request.current?.abort(), []);
-  useEffect(() => {
-    document.documentElement.lang = localeTag[language];
-  }, [language]);
 
   const clearReview = () => {
     cancel();
     setReview(null);
-    setSelectedKey(undefined);
     setNotice(null);
     setFileHashes({});
-    setTransmission('none');
     setUploadError(null);
   };
   const replace = (intent: Pending) => {
@@ -79,8 +98,11 @@ export default function HomePage() {
       intent.apply();
       return;
     }
+    setTransmission('none');
     setFiles({});
-    setManualKind('wrong-vehicle');
+    setManualKind(
+      intent.kind === 'sample' && intent.id === 'duplicate-event' ? 'duplicate-event' : 'wrong-vehicle',
+    );
     if (intent.kind === 'sample') {
       setReview(startReview(cloneCase(cases[intent.id] ?? cases['wrong-vehicle'])));
       go('review', true);
@@ -99,10 +121,13 @@ export default function HomePage() {
       setUploadError(
         issue === 'large'
           ? bi(
-              'The file exceeds the 10 MB limit. Choose a smaller copy.',
-              'फ़ाइल 10 MB से बड़ी है। छोटी कॉपी चुनें।',
+              'This file exceeds 10 MB. Your selection is unchanged. Choose a smaller copy.',
+              'फ़ाइल 10 MB से बड़ी है। चुनाव नहीं बदला। छोटी कॉपी चुनें।',
             )
-          : failedRead,
+          : bi(
+              'Choose a non-empty JPG, PNG or PDF. Your selection is unchanged.',
+              'ऐसी JPG, PNG या PDF चुनें जो खाली न हो। चुनाव नहीं बदला।',
+            ),
       );
       return;
     }
@@ -123,7 +148,15 @@ export default function HomePage() {
   };
   const prepare = async (mode: ProcessingMode) => {
     if (request.current) return;
-    if (mode === 'ai' && (!aiConsent || manualKind !== 'wrong-vehicle' || !files.challan || !files.vehicle))
+    if (
+      mode === 'ai' &&
+      (uploadError ||
+        !aiConsent ||
+        !fitsExtractionLimit(files) ||
+        manualKind !== 'wrong-vehicle' ||
+        !files.challan ||
+        !files.vehicle)
+    )
       return;
     const controller = new AbortController();
     request.current = controller;
@@ -132,17 +165,20 @@ export default function HomePage() {
     setUploadError(null);
     go('processing');
     try {
+      const { prepareCase } = await import('../lib/case-preparation');
+      if (controller.signal.aborted) return;
       const prepared = await prepareCase({
         files,
         kind: manualKind,
         mode,
         consent: aiConsent,
         signal: controller.signal,
+        onDispatch: () => setTransmission(mergeTransmission(transmission, 'openai_attempted_unconfirmed')),
       });
       if (controller.signal.aborted) return;
       setReview(startReview(prepared.caseFile));
       setSelectedKey(undefined);
-      setTransmission(prepared.transmission);
+      setTransmission(mergeTransmission(transmission, prepared.transmission));
       setNotice(prepared.notice);
       setFileHashes(prepared.hashes);
       go('review');
@@ -170,124 +206,175 @@ export default function HomePage() {
   };
   const navigate = (next: Stage) => {
     cancel();
-    go(next);
+    if (stage !== next) go(next);
   };
-  const closeScam = () => {
-    // The checker is only entered by pushing a stage from this app.
-    // Back restores the caller through the same eligibility checks as any pop.
-    window.history.back();
+  const back = () => window.history.back();
+  const showDates = () => openTool('date');
+  const showMask = () => {
+    setAiConsent(false);
+    openTool('mask');
   };
-  const spokenGuide = guideText(stage, language, assessment?.outcome);
+  const showPayment = () => navigate('payment');
+  const showScam = () => navigate('scam');
+  const toHome = () => {
+    if (review?.caseFile.synthetic) reset();
+    else navigate('home');
+  };
   const changing = pending?.kind === 'change';
+  const startingSample = pending?.kind === 'sample';
   return (
     <>
       <Shell
         stage={stage}
         language={language}
         onLanguage={toggleLanguage}
-        onHome={reset}
-        onScam={() => navigate('scam')}
-        onDelete={stage === 'scam' ? closeScam : reset}
-        onHelp={() => setGuideOpen(true)}
+        onHome={toHome}
+        onServices={() => openTool('services')}
+        onDelete={reset}
+        onHelp={() => openTool('guide')}
         onStep={navigate}
-        guideText={spokenGuide}
       >
-        {stage === 'home' && (
-          <>
-            {hasWork && (
-              <div className="container-x pt-5">
-                <div className="callout callout-info flex flex-wrap items-center justify-between gap-3">
-                  <p>
-                    {t(
-                      language,
-                      'Your unfinished case is still in this tab.',
-                      'आपका अधूरा केस इसी टैब में है।',
-                    )}
-                  </p>
-                  <button className="btn btn-primary" onClick={() => navigate(hasDraft ? 'review' : 'upload')}>
-                    {t(language, 'Resume case', 'केस जारी रखें')}
-                  </button>
-                  <button className="btn btn-ghost" onClick={reset}>
-                    {t(language, 'Delete case', 'केस मिटाएँ')}
-                  </button>
-                </div>
-              </div>
-            )}
+        <Suspense
+          fallback={
+            <p className="frame py-8" role="status">
+              {t(language, 'Opening tool…', 'टूल खुल रहा है…')}
+            </p>
+          }
+        >
+          {stage === 'home' && (
             <Home
               language={language}
               onStartCase={startCase}
               onUpload={() => navigate('upload')}
-              onScam={() => navigate('scam')}
+              onDates={showDates}
+              onMask={showMask}
+              onPayment={showPayment}
+              onDelete={reset}
+              resume={hasWork ? () => navigate(hasDraft ? 'review' : 'upload') : undefined}
             />
-          </>
-        )}
-        {stage === 'scam' && <ScamShield language={language} onBack={closeScam} />}
-        {stage === 'upload' && (
-          <UploadScreen
-            language={language}
-            files={files}
-            setFile={setFile}
-            error={uploadError ? pick(language, uploadError) : ''}
-            aiConsent={aiConsent}
-            setAiConsent={setAiConsent}
-            manualKind={manualKind}
-            setManualKind={chooseKind}
-            onAnalyse={() => startPreparation('ai')}
-            onManual={() => startPreparation('local')}
-            onStartCase={startCase}
-          />
-        )}
-        {stage === 'processing' && <ProcessingScreen mode={processingMode} language={language} />}
-        {stage === 'review' && review && (
-          <ReviewScreen
-            {...review}
-            language={language}
-            selectedKey={selectedKey}
-            notice={notice ? pick(language, notice) : ''}
-            files={files}
-            onSelect={setSelectedKey}
-            onChange={(key, value) => edit({ kind: 'value', key, value })}
-            onClarity={(key, clear) => edit({ kind: 'clarity', key, clear })}
-            onConfirm={(key) => edit({ kind: 'confirm', key })}
-            onDetail={(key, value) => edit({ kind: 'detail', key, value })}
-            onCompare={() => navigate('result')}
-          />
-        )}
-        {stage === 'result' && review && assessment && (
-          <ResultScreen
-            caseFile={review.caseFile}
-            language={language}
-            assessment={assessment}
-            onPacket={() => navigate('packet')}
-            onReview={inspect}
-            onStartCase={startCase}
-          />
-        )}
-        {stage === 'packet' && review && assessment && (
-          <PacketScreen
-            key={language}
-            {...review}
-            files={files}
-            fileHashes={fileHashes}
-            transmissionState={transmission}
-            language={language}
-            assessment={assessment}
-            onReview={inspect}
-          />
-        )}
+          )}
+          {stage === 'scam' && <ScamShield language={language} onBack={back} />}
+          {stage === 'payment' && (
+            <PaymentHelp language={language} onBack={back} onScam={showScam} onMask={showMask} />
+          )}
+          {stage === 'upload' && (
+            <UploadScreen
+              language={language}
+              files={files}
+              setFile={setFile}
+              error={uploadError ? pick(language, uploadError) : ''}
+              aiConsent={aiConsent}
+              hasDraft={hasDraft}
+              transmission={transmission}
+              onMask={showMask}
+              setAiConsent={setAiConsent}
+              manualKind={manualKind}
+              setManualKind={chooseKind}
+              onAnalyse={() => startPreparation('ai')}
+              onManual={() => startPreparation('local')}
+              onStartCase={startCase}
+            />
+          )}
+          {stage === 'processing' && (
+            <ProcessingScreen mode={processingMode} language={language} onCancel={back} />
+          )}
+          {stage === 'review' && review && (
+            <ReviewScreen
+              {...review}
+              language={language}
+              selectedKey={selectedKey}
+              transmission={transmission}
+              notice={notice ? pick(language, notice) : ''}
+              files={files}
+              onChange={(key, value) => edit({ kind: 'value', key, value })}
+              onClarity={(key, clear) => edit({ kind: 'clarity', key, clear })}
+              onConfirm={(key) => edit({ kind: 'confirm', key })}
+              onDetail={(key, value) => edit({ kind: 'detail', key, value })}
+              onCompare={() => navigate('result')}
+            />
+          )}
+          {stage === 'result' && review && assessment && (
+            <ResultScreen
+              caseFile={review.caseFile}
+              language={language}
+              assessment={assessment}
+              onPacket={() => navigate('packet')}
+              onDates={showDates}
+              onPayment={showPayment}
+              onReview={inspect}
+              onStartCase={startCase}
+            />
+          )}
+          {stage === 'packet' && review && assessment && (
+            <PacketScreen
+              key={language}
+              {...review}
+              files={files}
+              fileHashes={fileHashes}
+              transmissionState={transmission}
+              onMask={showMask}
+              onPayment={showPayment}
+              language={language}
+              assessment={assessment}
+              onReview={inspect}
+            />
+          )}
+        </Suspense>
       </Shell>
-      <HowItWorksDrawer
-        guideText={spokenGuide}
-        open={guideOpen}
-        language={language}
-        onClose={() => setGuideOpen(false)}
-      />
+      <Suspense
+        fallback={
+          <div className="tool-wait" role="status">
+            {t(language, 'Opening tool…', 'टूल खुल रहा है…')}
+          </div>
+        }
+      >
+        {tool === 'guide' && (
+          <HowItWorksDrawer
+            stage={stage}
+            outcome={assessment?.outcome}
+            language={language}
+            onClose={closeTool}
+          />
+        )}
+        {tool === 'services' && <OfficialLinks language={language} onClose={closeTool} />}
+        {tool === 'date' && (
+          <DateTool
+            language={language}
+            onClose={closeTool}
+            issueDate={stage === 'result' ? review?.caseFile.issueDate : undefined}
+            duplicate={stage === 'result' && review?.caseFile.kind === 'duplicate-event'}
+          />
+        )}
+        {tool === 'mask' && (
+          <PhotoMask
+            language={language}
+            onClose={closeTool}
+            records={
+              stage === 'upload' || stage === 'packet'
+                ? {
+                    files,
+                    labels: recordLabels(language, manualKind === 'duplicate-event'),
+                    replace:
+                      stage === 'upload'
+                        ? (key, file) => {
+                            closeTool();
+                            setFile(key, file);
+                          }
+                        : undefined,
+                  }
+                : undefined
+            }
+          />
+        )}
+      </Suspense>
       <ConfirmDialog
         open={!!pending}
         title={
           changing
             ? t(language, 'Replace these details?', 'ये विवरण बदलें?')
-            : t(language, 'Delete this case?', 'यह केस मिटाएँ?')
+            : startingSample
+              ? t(language, 'Clear this case and open the sample?', 'यह केस मिटाकर उदाहरण खोलें?')
+              : t(language, 'Delete this case?', 'यह केस मिटाएँ?')
         }
         body={
           changing
@@ -303,7 +390,11 @@ export default function HomePage() {
               )
         }
         confirmLabel={
-          changing ? t(language, 'Replace details', 'विवरण बदलें') : t(language, 'Delete case', 'केस मिटाएँ')
+          changing
+            ? t(language, 'Replace details', 'विवरण बदलें')
+            : startingSample
+              ? t(language, 'Clear and open sample', 'मिटाकर उदाहरण खोलें')
+              : t(language, 'Delete case', 'केस मिटाएँ')
         }
         cancelLabel={t(language, 'Keep working', 'काम जारी रखें')}
         onConfirm={() => {

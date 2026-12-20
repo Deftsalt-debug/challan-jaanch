@@ -1,28 +1,21 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   CERT_IN_ECHALLAN_ADVISORY_URL,
-  CHAKSHU_URL,
-  CYBERCRIME_REPORT_URL,
-  CYBERCRIME_SUSPECT_URL,
-  OFFICIAL_ECHALLAN_URL,
-  ScamChannel,
-  ScamInput,
   inspectChallanMessage,
   responseSteps,
+  safetyLinks,
+  type InspectedDestination,
+  type ScamChannel,
+  type ScamInput,
 } from '../lib/scam-shield';
-import { Language, localeTag, pick, t } from '../lib/i18n';
-import { Callout, Chip, Tone, cx, moveSelection } from './ui';
+import { bi, pick, t, type Language } from '../lib/i18n';
+import { CopyAction } from './CopyAction';
+import { Icon } from './Icon';
 
 type SampleKey = 'apk' | 'link' | 'upi' | 'secret' | 'official';
 
-/**
- * Sample lures are written twice rather than translated at runtime. A Hindi
- * speaker in India is far more likely to receive a Hinglish message than a
- * literally translated English one, so the Hindi samples mirror how these
- * messages actually arrive.
- */
 function samplesFor(
   language: Language,
 ): Record<SampleKey, { label: string; channel: ScamChannel; message: string }> {
@@ -75,564 +68,455 @@ function samplesFor(
   };
 }
 
-function classificationLabel(
-  classification: 'official' | 'government' | 'lookalike' | 'unverified',
-  language: Language,
-): { label: string; tone: Tone } {
-  if (classification === 'official')
-    return { label: t(language, 'Known host only', 'केवल पता परिचित है'), tone: 'info' };
-  if (classification === 'government')
-    return { label: t(language, 'Government domain', 'सरकारी डोमेन'), tone: 'info' };
-  if (classification === 'lookalike')
-    return { label: t(language, 'Lookalike wording', 'नकली जैसी भाषा'), tone: 'bad' };
-  return { label: t(language, 'Unverified', 'अपुष्ट'), tone: 'warn' };
+const empty: ScamInput = {
+  message: '',
+  channel: 'whatsapp',
+  clicked: false,
+  downloaded: false,
+  installed: false,
+  grantedPermissions: false,
+  paid: false,
+  sharedCredentials: false,
+};
+const channels = {
+  whatsapp: bi('WhatsApp', 'WhatsApp'),
+  sms: bi('SMS', 'एसएमएस'),
+  call: bi('Call', 'कॉल'),
+  email: bi('Email', 'ईमेल'),
+  other: bi('Other', 'अन्य'),
+} satisfies Record<ScamChannel, ReturnType<typeof bi>>;
+
+const events = [
+  ['clicked', bi('Opened the link', 'लिंक खोला')],
+  ['downloaded', bi('Downloaded a file or APK', 'फ़ाइल या APK डाउनलोड की')],
+  ['installed', bi('Installed an app or APK', 'ऐप या APK इंस्टॉल की')],
+  [
+    'grantedPermissions',
+    bi(
+      'Shared my screen or allowed remote, SMS, Accessibility or VPN access',
+      'स्क्रीन साझा की या रिमोट, SMS, Accessibility या VPN की अनुमति दी',
+    ),
+  ],
+  [
+    'sharedCredentials',
+    bi('Shared an OTP, PIN, password, card number or CVV', 'OTP, PIN, पासवर्ड, कार्ड नंबर या CVV बताया'),
+  ],
+  ['paid', bi('Sent money', 'पैसे भेजे')],
+] as const;
+
+const hostLabels = {
+  official: bi('Known host only', 'सिर्फ़ पता परिचित है'),
+  government: bi('Government domain ending', 'अंत में सरकारी डोमेन'),
+  lookalike: bi('Possible lookalike', 'असली जैसा संदिग्ध पता'),
+  unverified: bi('Unverified address', 'अपुष्ट पता'),
+};
+
+function HostList({ language, hosts }: { language: Language; hosts: InspectedDestination[] }) {
+  if (!hosts.length) return null;
+  return (
+    <section className="assist-hosts" aria-labelledby="host-title">
+      <h3 className="h3" id="host-title">
+        {t(language, 'Websites in the message', 'संदेश में मिले वेब पते')}
+      </h3>
+      <p className="help">
+        {t(
+          language,
+          'Only host names are shown. No links were opened.',
+          'सिर्फ़ वेबसाइट के नाम दिखाए गए हैं। कोई लिंक नहीं खोला गया।',
+        )}
+      </p>
+      <ul>
+        {hosts.map((host) => (
+          <li key={host.hostname + '|' + host.classification}>
+            <code dir="ltr">{host.hostname}</code>
+            <span className="help">{pick(language, hostLabels[host.classification])}</span>
+            <p className="body-copy">{pick(language, host.explanation)}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 export function ScamShield({ language, onBack }: { language: Language; onBack: () => void }) {
-  const [message, setMessage] = useState('');
-  const [channel, setChannel] = useState<ScamChannel>('whatsapp');
-  const [clicked, setClicked] = useState(false);
-  const [downloaded, setDownloaded] = useState(false);
-  const [installed, setInstalled] = useState(false);
-  const [grantedPermissions, setGrantedPermissions] = useState(false);
-  const [paid, setPaid] = useState(false);
-  const [sharedCredentials, setSharedCredentials] = useState(false);
-  const [feedback, setFeedback] = useState<{ input: ScamInput; language: Language; fallback?: string }>();
-
-  const samples = useMemo(() => samplesFor(language), [language]);
-  const input = useMemo<ScamInput>(
-    () => ({ message, channel, clicked, downloaded, installed, grantedPermissions, paid, sharedCredentials }),
-    [message, channel, clicked, downloaded, installed, grantedPermissions, paid, sharedCredentials],
-  );
-  const result = feedback?.input === input && feedback.language === language ? feedback : undefined;
-  const assessment = useMemo(() => inspectChallanMessage(input), [input]);
-  const started = Boolean(
-    message.trim() || clicked || downloaded || installed || grantedPermissions || paid || sharedCredentials,
-  );
+  const [draft, setDraft] = useState<ScamInput>(empty);
+  const [sample, setSample] = useState<SampleKey>();
+  const examples = useRef<HTMLDetailsElement>(null);
+  const origin = useRef<HTMLSelectElement>(null);
+  const result = useRef<HTMLElement>(null);
+  const samples = samplesFor(language);
+  // Only the fictional text follows a language change. Never translate or save the citizen's own text.
+  const input = sample ? { ...draft, message: samples[sample].message } : draft;
+  const actions = events.filter(([key]) => input[key]).map(([, label]) => pick(language, label));
+  const started = Boolean(input.message.trim() || actions.length);
+  const canTrySample = !actions.length && !draft.message.trim();
+  const assessment = inspectChallanMessage(input);
+  const emergency = assessment.track === 'emergency';
+  const compromised = input.installed || input.grantedPermissions;
   const steps = responseSteps(input).map((step) => pick(language, step));
+  const links = safetyLinks(input);
+  const level =
+    assessment.outcome === 'danger'
+      ? t(language, 'High risk', 'उच्च जोखिम')
+      : assessment.outcome === 'suspicious'
+        ? t(language, 'Check carefully', 'ध्यान से जाँचें')
+        : t(language, 'Sender unverified', 'भेजने वाले की पहचान अपुष्ट');
+  const hosts = Array.from(
+    new Map(
+      assessment.destinations.map((host) => [host.hostname + '|' + host.classification, host]),
+    ).values(),
+  );
 
-  const channelLabels: Array<[ScamChannel, string]> = [
-    ['whatsapp', 'WhatsApp'],
-    ['sms', t(language, 'SMS', 'एसएमएस')],
-    ['call', t(language, 'Call', 'कॉल')],
-    ['email', t(language, 'Email', 'ईमेल')],
-    ['other', t(language, 'Other', 'अन्य')],
-  ];
-
-  const loadSample = (key: SampleKey) => {
-    const sample = samples[key];
-    setMessage(sample.message);
-    setChannel(sample.channel);
-    setClicked(false);
-    setDownloaded(false);
-    setInstalled(false);
-    setGrantedPermissions(false);
-    setPaid(false);
-    setSharedCredentials(false);
-    setFeedback(undefined);
-  };
-
-  const clear = () => {
-    setMessage('');
-    setClicked(false);
-    setDownloaded(false);
-    setInstalled(false);
-    setGrantedPermissions(false);
-    setPaid(false);
-    setSharedCredentials(false);
-    setFeedback(undefined);
-  };
-
-  const copyPlan = async () => {
-    const exposure = [
-      clicked && t(language, 'Opened the link', 'लिंक खोला'),
-      downloaded && t(language, 'Downloaded a file/APK', 'फ़ाइल/APK डाउनलोड किया'),
-      installed && t(language, 'Installed an app/APK', 'ऐप/APK इंस्टॉल किया'),
-      grantedPermissions &&
-        t(language, 'Granted SMS/Accessibility/VPN permission', 'SMS/Accessibility/VPN अनुमति दी'),
-      paid && t(language, 'Sent money', 'पैसे भेजे'),
-      sharedCredentials && t(language, 'Shared OTP/PIN/password', 'OTP/पिन/पासवर्ड बताया'),
-    ].filter(Boolean) as string[];
-    const selectedChannel = channelLabels.find(([value]) => value === channel)?.[1] ?? channel;
-    const text = [
-      t(language, 'CHALLAN JAANCH — REPORT-READY SAFETY BRIEF', 'चालान जाँच — शिकायत के लिए सुरक्षा सार'),
-      `${t(language, 'Prepared locally', 'स्थानीय रूप से तैयार')}: ${new Date().toLocaleString(localeTag[language])}`,
-      `${t(language, 'Channel', 'माध्यम')}: ${selectedChannel}`,
-      `${t(language, 'Assessment', 'आकलन')}: ${pick(language, assessment.headline)}`,
-      `${t(language, 'Exposure reported', 'बताई गई घटना')}: ${exposure.length ? exposure.join('; ') : t(language, 'None selected', 'कुछ नहीं चुना')}`,
-      '',
-      t(language, 'DETECTED SIGNALS', 'मिले संकेत'),
-      ...(assessment.signals.length
-        ? assessment.signals.map((signal) => `- ${pick(language, signal.title)}`)
-        : [
-            `- ${t(language, 'No obvious red flag found; sender still not authenticated.', 'कोई स्पष्ट संकेत नहीं मिला; भेजने वाले की पहचान फिर भी अपुष्ट है।')}`,
-          ]),
-      ...(assessment.destinations.length
-        ? [
-            '',
-            t(language, 'DESTINATIONS SEEN (INERT TEXT ONLY)', 'दिखे पते (सिर्फ़ निष्क्रिय पाठ)'),
-            ...assessment.destinations.map(
-              (destination) =>
-                `- ${destination.hostname.replaceAll('.', '[.]')} — ${destination.classification === 'official' ? t(language, 'exact official host', 'असली आधिकारिक पता') : destination.classification === 'government' ? t(language, 'government domain, not on exact list', 'सरकारी डोमेन, सटीक सूची में नहीं') : destination.classification === 'lookalike' ? t(language, 'lookalike wording', 'नकली जैसी भाषा') : t(language, 'unverified', 'अपुष्ट')}`,
-            ),
-          ]
-        : []),
-      '',
-      t(language, 'ORDERED RESPONSE', 'क्रमवार कार्रवाई'),
-      ...steps.map((step, index) => `${index + 1}. ${step}`),
-      '',
-      `${t(language, 'Verify independently', 'ख़ुद जाँचें')}: ${OFFICIAL_ECHALLAN_URL}`,
-      `${t(language, 'Report a suspicious call/SMS/WhatsApp', 'संदिग्ध कॉल/SMS/WhatsApp की शिकायत')}: ${CHAKSHU_URL}`,
-      `${t(language, 'Report a suspect identifier', 'संदिग्ध पहचान की शिकायत')}: ${CYBERCRIME_SUSPECT_URL}`,
-      `${t(language, 'Report cybercrime', 'साइबर अपराध शिकायत')}: ${CYBERCRIME_REPORT_URL}`,
-      t(language, 'Financial cyber-fraud helpline: 1930', 'साइबर वित्तीय धोखाधड़ी हेल्पलाइन: 1930'),
-      t(
-        language,
-        'This is safety triage, not authentication or a police finding.',
-        'यह सुरक्षा छँटाई है, न पहचान की पुष्टि और न पुलिस का निष्कर्ष।',
-      ),
-    ].join('\n');
-    try {
-      await navigator.clipboard.writeText(text);
-      setFeedback({ input, language });
-    } catch {
-      setFeedback({ input, language, fallback: text });
-    }
-  };
-
-  const exposureOptions: Array<[string, string, boolean, (value: boolean) => void]> = [
-    ['clicked', t(language, 'Opened the link', 'लिंक खोला'), clicked, setClicked],
-    ['downloaded', t(language, 'Downloaded a file/APK', 'फ़ाइल/APK डाउनलोड किया'), downloaded, setDownloaded],
-    ['installed', t(language, 'Installed an app/APK', 'ऐप/APK इंस्टॉल किया'), installed, setInstalled],
+  // Keep pasted prose, paths, query strings, UPI addresses and free-text signal details out of the copy.
+  const brief = [
+    t(language, 'Challan Jaanch · safety brief', 'चालान जाँच · सुरक्षा सार'),
+    sample && t(language, 'Fictional example', 'काल्पनिक उदाहरण'),
+    [t(language, 'Channel', 'माध्यम'), pick(language, channels[input.channel])].join(' · '),
     [
-      'grantedPermissions',
-      t(language, 'Allowed SMS/Accessibility/VPN access', 'SMS/Accessibility/VPN अनुमति दी'),
-      grantedPermissions,
-      setGrantedPermissions,
-    ],
-    ['paid', t(language, 'Sent money', 'पैसे भेजे'), paid, setPaid],
-    [
-      'sharedCredentials',
-      t(language, 'Shared OTP/PIN/password', 'OTP/पिन/पासवर्ड बताया'),
-      sharedCredentials,
-      setSharedCredentials,
-    ],
-  ];
+      t(language, 'Reported actions', 'बताई गई घटनाएँ'),
+      actions.join(', ') || t(language, 'None selected', 'कुछ नहीं चुना'),
+    ].join(' · '),
+    [level, pick(language, assessment.headline)].join(' · '),
+    ...assessment.signals.map((signal) => '• ' + pick(language, signal.title)),
+    hosts.length > 0 && t(language, '\nWebsite names', '\nवेबसाइट के नाम'),
+    ...hosts.map(
+      (host) =>
+        host.hostname.replaceAll('.', '[.]') + ' · ' + pick(language, hostLabels[host.classification]),
+    ),
+    t(language, '\nNext steps', '\nअगले क़दम'),
+    ...steps.map((step, i) => i + 1 + '. ' + step),
+    ...links.map((link) => '\n' + pick(language, link.label) + '\n' + link.url),
+    t(
+      language,
+      '\nThe sender has not been authenticated. No report was filed.',
+      '\nभेजने वाले की पहचान की पुष्टि नहीं हुई। कोई शिकायत दर्ज नहीं हुई।',
+    ),
+  ]
+    .filter(Boolean)
+    .join('\n');
 
-  const updateExposure = (key: string, value: boolean, setter: (next: boolean) => void) => {
-    setter(value);
-    setFeedback(undefined);
-    if (value && key === 'installed') setDownloaded(true);
-    if (value && key === 'grantedPermissions') {
-      setDownloaded(true);
-      setInstalled(true);
-    }
-    if (!value && key === 'downloaded') {
-      setInstalled(false);
-      setGrantedPermissions(false);
-    }
-    if (!value && key === 'installed') setGrantedPermissions(false);
-  };
+  function clear(leave: boolean) {
+    setDraft(empty);
+    setSample(undefined);
+    if (examples.current) examples.current.open = false;
+    if (leave) onBack();
+    else origin.current?.focus();
+  }
 
-  const outcomeTone: Tone =
-    assessment.outcome === 'danger' ? 'bad' : assessment.outcome === 'suspicious' ? 'warn' : 'info';
+  function showResult() {
+    result.current?.focus({ preventScroll: true });
+    result.current?.scrollIntoView({ block: 'start' });
+  }
 
   return (
-    <div className="container-x py-5 sm:py-10">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="eyebrow text-bad">
-            {t(language, 'Scam Shield · local check', 'ठगी ढाल · इसी ब्राउज़र में चलता है')}
-          </p>
-          <h1 className="h1 mt-1">{t(language, 'Check a message', 'संदेश जाँचें')}</h1>
-          <p className="lede mt-3 max-w-2xl">
-            {t(
-              language,
-              'Keep the link closed. Paste only the wording. Remove names, codes and account details first.',
-              'लिंक न खोलें। केवल संदेश का पाठ चिपकाएँ। पहले नाम, कोड और खाते का विवरण हटा दें।',
-            )}
-          </p>
+    <div className="frame workspace assist-tool">
+      <header className="page-heading">
+        <div className="assist-title">
+          <h1>{t(language, 'Check a message', 'संदेश जाँचें')}</h1>
+          <button type="button" className="text-button" onClick={() => clear(true)}>
+            <Icon name="prev" size={17} />
+            {started ? t(language, 'Clear and leave', 'मिटाकर वापस जाएँ') : t(language, 'Back', 'वापस')}
+          </button>
         </div>
-        <button onClick={onBack} className="btn btn-ghost shrink-0">
-          {t(language, '← Back', '← वापस')}
-        </button>
-      </div>
+        <p className="lede">
+          {t(
+            language,
+            'Keep the link closed. If you sent money, call 1930 and contact your bank now from a trusted phone.',
+            'लिंक न खोलें। पैसे भेज दिए हैं तो भरोसेमंद फ़ोन से तुरंत 1930 पर कॉल करें और बैंक को सूचना दें।',
+          )}
+        </p>
+      </header>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-6">
-        <section className="space-y-4">
-          <div className="card p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="h3">1 · {t(language, 'How did it arrive?', 'यह कैसे आया?')}</h2>
-              <Chip tone="good">{t(language, 'Nothing uploaded', 'कुछ अपलोड नहीं')}</Chip>
-            </div>
-            <div
-              className="mt-3 flex flex-wrap gap-2"
-              role="radiogroup"
-              aria-label={t(language, 'Message channel', 'संदेश का माध्यम')}
-            >
-              {channelLabels.map(([value, label], index) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={channel === value}
-                  tabIndex={channel === value ? 0 : -1}
-                  onKeyDown={(event) =>
-                    moveSelection(event, index, channelLabels.length, (next) =>
-                      setChannel(channelLabels[next][0]),
-                    )
-                  }
-                  onClick={() => setChannel(value)}
-                  className={cx('btn btn-sm', channel === value ? 'btn-primary' : 'btn-secondary')}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="card p-4 sm:p-5">
-            <label htmlFor="scam-message" className="h3 block">
-              2 · {t(language, 'Paste it as plain text', 'सादे पाठ में चिपकाएँ')}
+      <div className="assist-layout">
+        <section
+          className="assist-fields"
+          aria-label={t(language, 'Message and actions', 'संदेश और आपकी कार्रवाई')}
+        >
+          <div>
+            <label className="field-label" htmlFor="scam-channel">
+              {t(language, 'How did it arrive?', 'यह कैसे आया?')}
             </label>
+            <select
+              id="scam-channel"
+              className="select"
+              ref={origin}
+              value={input.channel}
+              onChange={(event) => setDraft({ ...draft, channel: event.target.value as ScamChannel })}
+            >
+              {Object.entries(channels).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {pick(language, label)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="field-label" htmlFor="scam-message">
+              {t(language, 'Message text', 'संदेश का पाठ')}{' '}
+              <span className="help">{t(language, 'Optional', 'वैकल्पिक')}</span>
+            </label>
+            <p id="scam-privacy" className="help">
+              {t(
+                language,
+                'Remove names, codes and account details first. This check stays in this tab and clears when you leave this screen.',
+                'पहले नाम, कोड और खाते की जानकारी हटा दें। यह जाँच इसी टैब में रहती है और यह स्क्रीन छोड़ने पर मिट जाती है।',
+              )}
+            </p>
             <textarea
               id="scam-message"
-              value={message}
+              rows={4}
+              value={input.message}
               maxLength={3000}
-              onChange={(event) => {
-                setMessage(event.target.value);
-                setFeedback(undefined);
-              }}
+              aria-describedby="scam-privacy"
               placeholder={t(
                 language,
-                'Paste SMS, WhatsApp, email or call text here…',
-                'SMS, WhatsApp, ईमेल या कॉल का पाठ यहाँ चिपकाएँ…',
+                'Paste the wording, or describe the call…',
+                'संदेश चिपकाएँ या कॉल पर क्या कहा गया, लिखें…',
               )}
+              autoCapitalize="none"
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
-              className="field mt-2 min-h-32 resize-y"
+              onChange={(event) => {
+                setSample(undefined);
+                setDraft({ ...draft, message: event.target.value });
+              }}
             />
-            <div className="help mt-2 flex items-center justify-between gap-4">
-              <p>
-                {t(
-                  language,
-                  'Analysed in this browser. The app does not send or save the text.',
-                  'इसी ब्राउज़र में जाँच होती है। पाठ न भेजा जाता है, न सहेजा जाता है।',
-                )}
-              </p>
-              <p>{message.length}/3000</p>
-            </div>
-            {started && (
+            {input.message.trim() && (
               <button
                 type="button"
-                className="btn btn-primary mt-3 w-full lg:hidden"
-                onClick={() => {
-                  const target = document.getElementById('message-result');
-                  target?.focus({ preventScroll: true });
-                  target?.scrollIntoView({ block: 'start' });
-                }}
+                className="assist-snapshot"
+                data-level={assessment.outcome}
+                aria-controls="message-result"
+                onClick={showResult}
               >
-                {t(language, 'View warning signs ↓', 'चेतावनी संकेत देखें ↓')}
+                <Icon name={assessment.outcome === 'unverified' ? 'shield' : 'warn'} size={19} />
+                <span>
+                  {level}
+                  {t(language, ' · See next steps', ' · अगले क़दम देखें')}
+                </span>
+                <Icon name="down" size={17} />
               </button>
             )}
-            <details className="mt-4 border-t border-line pt-4">
-              <summary className="cursor-pointer text-sm font-semibold text-accent">
-                {t(language, 'Try a fictional message', 'नकली संदेश आज़माएँ')}
-              </summary>
-              <div className="mt-2 flex flex-wrap gap-2">
+            <div className="assist-caption help">
+              {started && (
+                <button type="button" className="text-button delete" onClick={() => clear(false)}>
+                  <Icon name="delete" size={17} />
+                  {t(language, 'Clear this check', 'यह जाँच मिटाएँ')}
+                </button>
+              )}
+              <span dir="ltr">{input.message.length} / 3000</span>
+            </div>
+            {sample && <p className="status-text">{t(language, 'Fictional example', 'काल्पनिक उदाहरण')}</p>}
+            {input.message.length === 3000 && (
+              <p className="help" role="status">
+                {t(
+                  language,
+                  'Only the first 3,000 characters are included. Check any remaining text separately.',
+                  'सिर्फ़ पहले 3,000 अक्षर शामिल हैं। बाकी पाठ अलग से जाँचें।',
+                )}
+              </p>
+            )}
+            <details className="assist-examples" ref={examples}>
+              <summary>{t(language, 'Try a fictional message', 'काल्पनिक संदेश आज़माएँ')}</summary>
+              {!canTrySample && (
+                <p className="help">
+                  {t(
+                    language,
+                    'Clear this check first to keep your details separate from the sample.',
+                    'उदाहरण को अपनी जानकारी से अलग रखने के लिए पहले यह जाँच मिटाएँ।',
+                  )}
+                </p>
+              )}
+              <div className="assist-samples">
                 {(Object.keys(samples) as SampleKey[]).map((key) => (
-                  <button key={key} onClick={() => loadSample(key)} className="btn btn-secondary btn-sm">
+                  <button
+                    type="button"
+                    key={key}
+                    disabled={!canTrySample}
+                    onClick={() => {
+                      setSample(key);
+                      setDraft({ ...empty, channel: samples[key].channel });
+                      if (examples.current) examples.current.open = false;
+                      showResult();
+                    }}
+                  >
                     {samples[key].label}
+                    <Icon name="next" size={16} />
                   </button>
                 ))}
               </div>
             </details>
           </div>
 
-          <div className="card p-4 sm:p-5">
-            <h2 className="h3">
-              3 · {t(language, 'Has anything already happened?', 'क्या पहले ही कुछ हो चुका है?')}
-            </h2>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {exposureOptions.map(([key, label, checked, setter]) => (
-                <label
-                  key={key}
-                  className={cx(
-                    'flex cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] border p-3 text-[15px] font-medium transition',
-                    checked
-                      ? 'border-bad-line bg-bad-soft text-bad'
-                      : 'border-line bg-surface hover:border-ink-3',
-                  )}
-                >
+          <fieldset className="assist-events" aria-describedby="scam-actions-help">
+            <legend className="h3">{t(language, 'What happened?', 'क्या हुआ?')}</legend>
+            <p className="help" id="scam-actions-help">
+              {t(
+                language,
+                'Select everything that happened, even if you wrote it above. You can leave the message blank.',
+                'जो हुआ, वह सब चुनें, भले ही ऊपर लिख चुके हों। संदेश ख़ाली छोड़ सकते हैं।',
+              )}
+            </p>
+            <div>
+              {events.map(([key, label]) => (
+                <label key={key} className="check-row">
                   <input
                     type="checkbox"
-                    checked={checked}
-                    onChange={(event) => updateExposure(key, event.target.checked, setter)}
-                    className="h-4 w-4 accent-bad"
+                    checked={input[key]}
+                    onChange={(event) => setDraft({ ...draft, [key]: event.target.checked })}
                   />
-                  {label}
+                  {pick(language, label)}
                 </label>
               ))}
             </div>
-          </div>
-
-          <Callout tone="warn">
-            <strong>{t(language, 'Do not upload an APK here.', 'यहाँ कोई APK अपलोड न करें।')}</strong>{' '}
-            {t(
-              language,
-              'Preserve the original message and filename, but never install or forward the file to test it.',
-              'मूल संदेश और फ़ाइल का नाम सुरक्षित रखें, पर जाँचने के लिए फ़ाइल कभी इंस्टॉल या आगे न भेजें।',
-            )}
-          </Callout>
+          </fieldset>
+          {started && (
+            <div className="actions assist-jump">
+              <button
+                className="btn primary"
+                type="button"
+                aria-controls="message-result"
+                onClick={showResult}
+              >
+                {t(language, 'View warning signs', 'चेतावनी के संकेत देखें')}
+                <Icon name="down" size={17} />
+              </button>
+            </div>
+          )}
         </section>
 
-        <section id="message-result" tabIndex={-1} className="min-w-0 space-y-4 wrap-anywhere lg:self-start">
-          {!started ? (
-            <div className="card-soft p-7">
-              <h2 className="h2">{t(language, 'What the checker looks for', 'जाँच में क्या देखा जाता है')}</h2>
-              <p className="help mt-2">
+        <section
+          id="message-result"
+          className="assist-answer"
+          ref={result}
+          tabIndex={-1}
+          aria-labelledby="scam-heading"
+        >
+          <div
+            className="assist-banner"
+            data-level={started ? assessment.outcome : undefined}
+            role={emergency ? 'alert' : 'status'}
+            aria-atomic="true"
+          >
+            <p className="assist-kind">
+              <Icon name={started && assessment.outcome !== 'unverified' ? 'warn' : 'shield'} size={21} />
+              {started ? level : t(language, 'Independent check', 'स्वतंत्र जाँच')}
+            </p>
+            <h2 id="scam-heading" className="h2">
+              {started
+                ? pick(language, assessment.headline)
+                : t(language, 'Check the challan separately', 'चालान अलग से जाँचें')}
+            </h2>
+            {compromised ? (
+              <p className="assist-urgent">
                 {t(
                   language,
-                  'Paste the message or choose a synthetic example. Suspicious destinations are shown only as inert text; Challan Jaanch never opens them.',
-                  'संदेश चिपकाएँ या कोई नकली उदाहरण चुनें। संदिग्ध पते सिर्फ़ निष्क्रिय पाठ के रूप में दिखते हैं; चालान जाँच उन्हें कभी नहीं खोलता।',
+                  'Disconnect the affected phone. Call 1930 and your bank from a different, trusted device.',
+                  'प्रभावित फ़ोन का इंटरनेट बंद करें। दूसरे भरोसेमंद फ़ोन से 1930 और अपने बैंक को कॉल करें।',
                 )}
               </p>
-              <ul className="mt-5 grid gap-2 text-[15px] text-ink-2 sm:grid-cols-2">
-                {[
-                  t(language, 'App-install lures', 'ऐप इंस्टॉल के जाल'),
-                  t(language, 'Lookalike domains', 'नकली पते'),
-                  t(language, 'OTP and PIN requests', 'OTP और PIN की माँग'),
-                  t(language, 'Unverified UPI addresses', 'अपुष्ट UPI पते'),
-                ].map((item) => (
-                  <li key={item} className="flex gap-2">
-                    <span className="text-good" aria-hidden>
-                      ✓
-                    </span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <>
-              <div
-                role="status"
-                className={cx(
-                  'rounded-[var(--radius)] border p-5',
-                  outcomeTone === 'bad'
-                    ? 'border-bad-line bg-bad-soft'
-                    : outcomeTone === 'warn'
-                      ? 'border-warn-line bg-warn-soft'
-                      : 'border-info-line bg-info-soft',
-                )}
-              >
-                <Chip tone={outcomeTone}>
-                  {assessment.outcome === 'danger'
-                    ? t(language, 'High risk', 'उच्च जोखिम')
-                    : assessment.outcome === 'suspicious'
-                      ? t(language, 'Verify first', 'पहले जाँचें')
-                      : t(language, 'Not authenticated', 'पहचान अपुष्ट')}
-                </Chip>
-                <h2 className="h2 mt-3">{pick(language, assessment.headline)}</h2>
-                <p className="mt-2 text-[15px] leading-relaxed text-ink-2">
-                  {pick(language, assessment.explanation)}
+            ) : (
+              !emergency && (
+                <p className="body-copy">
+                  {started
+                    ? pick(language, assessment.explanation)
+                    : t(
+                        language,
+                        'A real challan cannot prove who sent the message. Open the official service yourself. Never install an APK from a message.',
+                        'असली चालान मिलने से संदेश भेजने वाले की पहचान साबित नहीं होती। आधिकारिक सेवा ख़ुद खोलें। संदेश में मिली APK कभी इंस्टॉल न करें।',
+                      )}
                 </p>
-              </div>
-
-              {assessment.signals.length > 0 && (
-                <div className="card p-4 sm:p-5">
-                  <div className="flex items-center justify-between">
-                    <h3 className="h3">{t(language, 'Why it was flagged', 'इसे क्यों चिह्नित किया गया')}</h3>
-                    <span className="help">
-                      {assessment.signals.length}{' '}
-                      {t(language, assessment.signals.length === 1 ? 'signal' : 'signals', 'संकेत')}
-                    </span>
-                  </div>
-                  <ul className="mt-3 divide-y divide-line">
-                    {assessment.signals.map((signal) => (
-                      <li key={signal.id} className="flex gap-3 py-3">
-                        <Chip tone={signal.severity === 'critical' ? 'bad' : 'warn'} className="h-fit shrink-0">
-                          {signal.severity === 'critical'
-                            ? t(language, 'critical', 'गंभीर')
-                            : t(language, 'caution', 'सावधानी')}
-                        </Chip>
-                        <div>
-                          <p className="font-semibold">{pick(language, signal.title)}</p>
-                          <p className="help mt-0.5">{pick(language, signal.detail)}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+              )
+            )}
+          </div>
+          {emergency && !compromised && (
+            <a className="btn danger assist-phone" href="tel:1930">
+              <Icon name="phone" size={19} />
+              {t(language, 'Call 1930 now', 'अभी 1930 पर कॉल करें')}
+            </a>
+          )}
+          {started && !sample && !emergency && (
+            <p className="help mt-3">
+              {t(
+                language,
+                'Shared details, gave access or sent money? Select it under “What happened?” for urgent steps.',
+                'जानकारी या स्क्रीन साझा की या पैसे भेजे? तुरंत क्या करें, यह देखने के लिए “क्या हुआ?” में सही विकल्प चुनें।',
               )}
-
-              {assessment.destinations.length > 0 && (
-                <div className="card p-4 sm:p-5">
-                  <h3 className="h3">{t(language, 'Destinations in the message', 'संदेश में मिले पते')}</h3>
-                  <p className="help mt-1">
-                    {t(
-                      language,
-                      'Only host names are shown. No links are opened.',
-                      'निष्क्रिय पाठ के रूप में दिखाया गया। कोई संदिग्ध पता न लिंक होता है, न खुलता है।',
-                    )}
-                  </p>
-                  <ul className="mt-3 space-y-2">
-                    {assessment.destinations.map((destination) => {
-                      const label = classificationLabel(destination.classification, language);
-                      return (
-                        <li
-                          key={destination.raw}
-                          className="rounded-[var(--radius-sm)] border border-line bg-surface-2 p-3"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <code className="mono break-all text-sm font-semibold">{destination.display}</code>
-                            <Chip tone={label.tone}>{label.label}</Chip>
-                          </div>
-                          <p className="help mt-1.5">{pick(language, destination.explanation)}</p>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
-
-              <div className="card-dark p-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <p className="text-sm font-semibold text-white/70">
-                      {t(language, 'Your safest next route', 'आपका सबसे सुरक्षित अगला रास्ता')}
-                    </p>
-                    <h3 className="h2 mt-1">
-                      {assessment.track === 'emergency'
-                        ? t(
-                            language,
-                            'Contain, call, preserve, report.',
-                            'रोकें, कॉल करें, सबूत रखें, शिकायत करें।',
-                          )
-                        : assessment.track === 'report-attempt'
-                          ? t(
-                              language,
-                              'Verify elsewhere, then report the attempt.',
-                              'कहीं और जाँचें, फिर कोशिश की शिकायत करें।',
-                            )
-                          : t(
-                              language,
-                              'Verify independently on the official service.',
-                              'आधिकारिक सेवा पर ख़ुद जाँच करें।',
-                            )}
-                    </h3>
-                  </div>
-                  {assessment.track === 'emergency' && (
-                    <a href="tel:1930" className="btn btn-danger shrink-0">
-                      {t(language, 'Call 1930 now', 'अभी 1930 पर कॉल करें')}
-                    </a>
-                  )}
-                </div>
-                {(installed || grantedPermissions) && (
-                  <p
-                    role="alert"
-                    className="mt-4 rounded-[var(--radius-sm)] border border-white/20 bg-white/10 p-3 text-sm font-medium leading-relaxed"
-                  >
-                    {t(
-                      language,
-                      'Use a different, trusted device for banking, password changes, and reporting. Keep the affected phone offline while you follow the containment steps.',
-                      'बैंकिंग, पासवर्ड बदलने और शिकायत के लिए किसी दूसरे भरोसेमंद फ़ोन का इस्तेमाल करें। नीचे के कदम पूरे करते समय प्रभावित फ़ोन को इंटरनेट से अलग रखें।',
-                    )}
-                  </p>
-                )}
-                <ol className="mt-5 space-y-3">
-                  {steps.map((step, index) => (
-                    <li key={step} className="flex gap-3 text-[15px] leading-relaxed text-white/85">
-                      <span className="step-number bg-white/15 text-white">{index + 1}</span>
-                      <span>{step}</span>
-                    </li>
-                  ))}
-                </ol>
-                <button aria-live="polite" onClick={copyPlan} className="btn btn-outline-inverse mt-5">
-                  {result && !result.fallback
-                    ? t(language, 'Safety brief copied ✓', 'सुरक्षा सार कॉपी हो गया ✓')
-                    : t(language, 'Copy report-ready safety brief', 'शिकायत के लिए सुरक्षा सार कॉपी करें')}
-                </button>
-                {result?.fallback && (
-                  <label className="mt-4 block text-sm">
-                    {t(
-                      language,
-                      'Copy was blocked. Select the brief below.',
-                      'कॉपी नहीं हो सकी। नीचे सार चुनें।',
-                    )}
-                    <textarea
-                      readOnly
-                      rows={8}
-                      value={result.fallback}
-                      onFocus={(e) => e.target.select()}
-                      className="field mt-2"
-                    />
-                  </label>
-                )}
-              </div>
-            </>
+            </p>
+          )}
+          {started && (
+            <ol className="assist-steps">
+              {steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
           )}
 
-          <div className="grid gap-2 sm:grid-cols-2">
-            {[
-              [
-                OFFICIAL_ECHALLAN_URL,
-                t(language, 'Verify', 'जाँचें'),
-                t(language, 'Official eChallan portal', 'आधिकारिक ई-चालान पोर्टल'),
-              ],
-              [
-                CHAKSHU_URL,
-                t(language, 'Call · SMS · WhatsApp', 'कॉल · SMS · WhatsApp'),
-                t(language, 'Report to Chakshu', 'Chakshu पर शिकायत'),
-              ],
-              [
-                CYBERCRIME_SUSPECT_URL,
-                t(language, 'Attempt', 'कोशिश'),
-                t(language, 'Report a suspect to I4C', 'I4C को संदिग्ध की शिकायत'),
-              ],
-              [
-                CYBERCRIME_REPORT_URL,
-                t(language, 'Victim', 'पीड़ित'),
-                t(language, 'Report cybercrime', 'साइबर अपराध शिकायत'),
-              ],
-            ].map(([href, kicker, label]) => (
-              <a
-                key={href}
-                href={href}
-                target="_blank"
-                rel="noreferrer"
-                className="card-flat p-4 transition hover:border-accent"
-              >
-                <p className="text-xs text-ink-3">{kicker}</p>
-                <p className="mt-1 font-semibold">{label} ↗</p>
+          <div className="assist-links">
+            {links.map((link) => (
+              <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">
+                <span>
+                  <small>{pick(language, link.purpose)}</small>
+                  {pick(language, link.label)}
+                </span>
+                <Icon name="external" size={17} />
               </a>
             ))}
           </div>
-
-          <div className="help flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p>
-              {t(
-                language,
-                'Sources rechecked 28 Aug 2026: MoRTH, CERT-In, I4C, DoT Chakshu.',
-                'स्रोत 28 अगस्त 2026 को दोबारा जाँचे गए: MoRTH, CERT-In, I4C, DoT Chakshu।',
-              )}{' '}
-              <a
-                href={CERT_IN_ECHALLAN_ADVISORY_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-accent underline underline-offset-4"
-              >
-                {t(language, 'CERT-In advisory ↗', 'CERT-In सलाह ↗')}
-              </a>
-            </p>
-            <button
-              onClick={clear}
-              className="touch-target w-fit shrink-0 font-semibold text-accent underline underline-offset-4"
-            >
-              {t(language, 'Clear this check', 'यह जाँच साफ़ करें')}
-            </button>
-          </div>
+          {started && (
+            <>
+              <HostList language={language} hosts={hosts} />
+              {assessment.signals.length > 0 && (
+                <section className="assist-signals" aria-labelledby="signal-title">
+                  <h3 id="signal-title" className="h3">
+                    {t(language, 'Why it was flagged', 'चेतावनी क्यों मिली')}
+                  </h3>
+                  {assessment.signals.map((signal) => (
+                    <details key={signal.id} className="disclosure">
+                      <summary>
+                        <span>
+                          <span
+                            className={signal.severity === 'critical' ? 'chip chip-bad' : 'chip chip-warn'}
+                          >
+                            {signal.severity === 'critical'
+                              ? t(language, 'High priority', 'गंभीर')
+                              : t(language, 'Caution', 'सावधानी')}
+                          </span>
+                          {pick(language, signal.title)}
+                        </span>
+                      </summary>
+                      <p className="body-copy">{pick(language, signal.detail)}</p>
+                    </details>
+                  ))}
+                </section>
+              )}
+              <div className="assist-report">
+                <p className="help">
+                  {t(
+                    language,
+                    'Review before sharing. The brief includes your selected actions and website names. It omits the original message and link paths.',
+                    'साझा करने से पहले जाँचें। सार में आपकी चुनी घटनाएँ और वेबसाइट के नाम हैं। मूल संदेश और लिंक के आगे के हिस्से हटा दिए गए हैं।',
+                  )}
+                </p>
+                <CopyAction
+                  language={language}
+                  text={brief}
+                  label={t(language, 'Copy report-ready safety brief', 'शिकायत के लिए सुरक्षा सार कॉपी करें')}
+                  fallbackLabel={t(language, 'Safety brief', 'सुरक्षा सार')}
+                />
+              </div>
+            </>
+          )}
+          <a
+            href={CERT_IN_ECHALLAN_ADVISORY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="assist-source"
+          >
+            {t(language, 'CERT-In guidance on fake challan apps', 'नकली चालान ऐप पर CERT-In की सलाह')}
+            <Icon name="external" size={17} />
+          </a>
         </section>
       </div>
     </div>

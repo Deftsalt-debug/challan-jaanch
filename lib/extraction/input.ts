@@ -1,11 +1,15 @@
 import {
   accepts,
   hasSignature,
+  MAX_EXTRACTION_BYTES,
   MAX_FILE_BYTES,
   roleName,
   UPLOAD_ROLES,
   type DocumentType,
+  type UploadKey,
 } from '../uploads.ts';
+import { InputError, readJson } from './json.ts';
+export { InputError, readJson } from './json.ts';
 
 export interface DocumentInput {
   type: DocumentType;
@@ -13,46 +17,13 @@ export interface DocumentInput {
   data: string;
 }
 
-export const MAX_BODY_BYTES = 3 * Math.ceil(MAX_FILE_BYTES / 3) * 4 + 8192;
+// Base64 expansion, plus per-file padding, data URL prefixes and the JSON envelope.
+export const MAX_BODY_BYTES = Math.ceil(MAX_EXTRACTION_BYTES / 3) * 4 + 8192;
 
-export class InputError extends Error {
-  readonly code: string;
-  readonly status: number;
-  constructor(code: string, status = 400) {
-    super(code);
-    this.code = code;
-    this.status = status;
-  }
-}
-
-/** Bound actual bytes even if the sender omits Content-Length or the body is chunked. */
-export async function readJson(body: ReadableStream<Uint8Array> | null, limit: number): Promise<unknown> {
-  if (!body) throw new InputError('BAD_REQUEST');
-  const reader = body.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  const chunks: string[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > limit) throw new InputError('PAYLOAD_TOO_LARGE', 413);
-      chunks.push(decoder.decode(value, { stream: true }));
-    }
-    chunks.push(decoder.decode());
-    return JSON.parse(chunks.join(''));
-  } catch (error) {
-    void reader.cancel().catch(() => {});
-    throw error instanceof InputError ? error : new InputError('BAD_REQUEST');
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-function document(value: unknown, index: number): DocumentInput {
+function readDocument(value: unknown, role: UploadKey, remaining: number) {
   if (!value || typeof value !== 'object') throw new InputError('UNSUPPORTED_DOCUMENT', 415);
-  const { data, type } = value as Record<string, unknown>;
+  const { data, type, role: suppliedRole } = value as Record<string, unknown>;
+  if (suppliedRole !== undefined && suppliedRole !== role) throw new InputError('INVALID_ROLE');
   if (typeof type !== 'string' || !accepts(type) || typeof data !== 'string') {
     throw new InputError('UNSUPPORTED_DOCUMENT', 415);
   }
@@ -60,20 +31,24 @@ function document(value: unknown, index: number): DocumentInput {
   if (!data.startsWith(prefix)) throw new InputError('UNSUPPORTED_DOCUMENT', 415);
   const encoded = data.slice(prefix.length);
   const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0;
-  if ((encoded.length / 4) * 3 - padding > MAX_FILE_BYTES) throw new InputError('PAYLOAD_TOO_LARGE', 413);
-  if (encoded.length < 12 || encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/u.test(encoded)) {
+  const size = (encoded.length / 4) * 3 - padding;
+  if (size > MAX_FILE_BYTES || size > remaining) throw new InputError('PAYLOAD_TOO_LARGE', 413);
+  if (size < 8 || encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/u.test(encoded)) {
     throw new InputError('INVALID_DOCUMENT');
   }
-  // Decode only enough to compare the file signature. This is not a malware scan.
+  // Only a signature check. The app does not render or execute these documents on the server.
   const bytes = Uint8Array.from(atob(encoded.slice(0, 12)), (ch) => ch.charCodeAt(0));
   if (!hasSignature(type, bytes)) throw new InputError('UNSUPPORTED_DOCUMENT', 415);
-  return { type, name: roleName(UPLOAD_ROLES[index], type), data };
+  return { size, document: { type, name: roleName(role, type), data } };
 }
 
-export async function documentsFrom(request: Request): Promise<DocumentInput[]> {
+export async function documentsFrom(request: Request, signal = request.signal): Promise<DocumentInput[]> {
   const origin = request.headers.get('origin');
   const site = request.headers.get('sec-fetch-site');
-  if ((origin && origin !== new URL(request.url).origin) || (site && !['same-origin', 'none'].includes(site))) {
+  if (
+    (origin && origin !== new URL(request.url).origin) ||
+    (site && !['same-origin', 'none'].includes(site))
+  ) {
     throw new InputError('ORIGIN_MISMATCH', 403);
   }
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
@@ -82,11 +57,16 @@ export async function documentsFrom(request: Request): Promise<DocumentInput[]> 
   const length = request.headers.get('content-length');
   if (length !== null && !/^\d+$/u.test(length)) throw new InputError('BAD_REQUEST');
   if (Number(length) > MAX_BODY_BYTES) throw new InputError('PAYLOAD_TOO_LARGE', 413);
-  const data = await readJson(request.body, MAX_BODY_BYTES);
+  const data = await readJson(request.body, MAX_BODY_BYTES, signal);
   const payload = data as { documents?: unknown; consent?: unknown } | null;
   const files = payload?.documents;
   if (!Array.isArray(files) || files.length < 2) throw new InputError('MISSING_DOCUMENTS');
-  if (files.length > 3) throw new InputError('TOO_MANY_DOCUMENTS');
+  if (files.length > UPLOAD_ROLES.length) throw new InputError('TOO_MANY_DOCUMENTS');
   if (payload?.consent !== true) throw new InputError('CONSENT_REQUIRED', 403);
-  return files.map(document);
+  let remaining = MAX_EXTRACTION_BYTES;
+  return files.map((value, index) => {
+    const { document, size } = readDocument(value, UPLOAD_ROLES[index], remaining);
+    remaining -= size;
+    return document;
+  });
 }

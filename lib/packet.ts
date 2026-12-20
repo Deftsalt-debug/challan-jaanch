@@ -4,12 +4,14 @@ import {
   deadlineFor,
   formatDate,
   maskIdentifier,
-  redactCaseText,
+  maskedClaim,
   ruleClockApplies,
+  vehicleFamilyLabel,
   type DemoCase,
+  type Finding,
 } from './cases.ts';
-import { pick, t, type Language } from './i18n.ts';
-import { OFFICIAL_ECHALLAN_URL } from './scam-shield.ts';
+import { isLanguage, pick, t, type Language } from './i18n.ts';
+import { OFFICIAL_ECHALLAN_URL } from './safety-links.ts';
 import {
   roleName,
   selectedUploads,
@@ -33,10 +35,9 @@ export interface PacketRequest extends EvidenceSources, Review {
 }
 
 const processing = {
-  none: 'local_manual_user_confirmed_browser_workflow',
-  application_route_only: 'consented_application_route_attempt_then_manual_user_confirmed_browser_workflow',
-  openai_completed: 'consented_openai_extraction_then_user_confirmed_browser_workflow',
-  openai_attempted_unconfirmed: 'consented_openai_attempt_then_manual_user_confirmed_browser_workflow',
+  synthetic: 'deterministic_fixture_in_browser',
+  manual: 'local_manual_user_confirmed_browser_workflow',
+  ai: 'consented_openai_extraction_then_user_confirmed_browser_workflow',
 };
 
 const transmission = {
@@ -44,19 +45,42 @@ const transmission = {
   application_route_only: 'selected_files_sent_to_application_route_after_consent_OpenAI_not_contacted',
   openai_completed:
     'selected_files_sent_to_OpenAI_after_explicit_consent_with_store_false_OpenAI_API_data_controls_apply',
-  openai_attempted_unconfirmed: 'transmission_attempted_after_explicit_consent_provider_completion_unconfirmed',
+  openai_attempted_unconfirmed:
+    'transmission_attempted_after_explicit_consent_provider_completion_unconfirmed',
 };
 
 export function shownChallanNumber(caseFile: DemoCase, packetMode: PacketMode, language: Language): string {
-  if (!caseFile.challanNumber.trim()) return t(language, 'Not confirmed', 'पुष्ट नहीं');
-  return packetMode === 'redacted'
-    ? caseFile.challanNumber.split(' / ').map(maskIdentifier).join(' / ')
-    : caseFile.challanNumber;
+  const numbers =
+    caseFile.kind === 'duplicate-event'
+      ? ['challanA', 'challanB'].map((key) => caseFile.facts.find((fact) => fact.key === key)?.value.trim())
+      : [caseFile.challanNumber.trim()];
+  const shown = numbers.map((number) => {
+    if (!number) return t(language, 'Not confirmed', 'पुष्ट नहीं');
+    return packetMode === 'official' ? number : maskIdentifier(number);
+  });
+  if (packetMode === 'redacted' && numbers.every(Boolean) && shown[0] === shown[1]) {
+    return t(language, 'Both numbers withheld', 'दोनों नंबर छिपाए गए हैं');
+  }
+  return shown.join(' / ');
 }
 
 export function shownPlateValue(caseFile: DemoCase, packetMode: PacketMode): string {
+  if (caseFile.kind === 'duplicate-event') return '';
   const plate = caseFile.facts.find((fact) => fact.key === 'rcPlate')?.value.trim() ?? '';
   return !plate || packetMode === 'official' ? plate : maskIdentifier(plate);
+}
+
+function findingTitle(finding: Finding, language: Language) {
+  switch (finding.rule) {
+    case 'REGISTRATION_MARK_CONFLICT':
+      return t(language, 'The plate in the photo differs', 'फ़ोटो में नंबर अलग है');
+    case 'VEHICLE_FAMILY_CONFLICT':
+      return t(language, 'The vehicle types differ', 'वाहन के प्रकार अलग हैं');
+    case 'EXACT_DUPLICATE_EVENT':
+      return t(language, 'The capture details match', 'घटना के विवरण मेल खाते हैं');
+    default:
+      return pick(language, finding.title);
+  }
 }
 
 function sourceRoleName(kind: DemoCase['kind'], key: UploadKey): string {
@@ -64,36 +88,73 @@ function sourceRoleName(kind: DemoCase['kind'], key: UploadKey): string {
   return key === 'challan' ? 'first_challan' : 'second_challan';
 }
 
-/** Re-evaluate evidence when the user exports. No previously rendered result can authorize this. */
-export function packetFor(request: PacketRequest, now = new Date()) {
-  const { caseFile, confirmed, packetMode, attested, language } = request;
-  const assessment = assessCase(caseFile, confirmed);
-  if (!attested || !canMakePacket(assessment)) throw new Error('Review and confirm current evidence first.');
+type PreviewRequest = Review & Pick<PacketRequest, 'language' | 'packetMode'>;
+
+/** The same evidence and privacy rules apply on screen and at export time. */
+export function previewFor(request: PreviewRequest, now = new Date()) {
+  const { caseFile, confirmed, packetMode, language } = request;
+  if (!isLanguage(language) || (packetMode !== 'redacted' && packetMode !== 'official')) {
+    throw new Error('Choose a valid language and packet mode.');
+  }
+  const assessment = assessCase(caseFile, confirmed, now);
+  if (!canMakePacket(assessment)) throw new Error('Review and confirm current evidence first.');
   const masked = packetMode === 'redacted';
-  const safe = (text: string) => (masked ? redactCaseText(text, caseFile) : text);
-  const deadline = ruleClockApplies(caseFile.issueDate, now) ? deadlineFor(caseFile, now) : null;
+  const duplicate = caseFile.kind === 'duplicate-event';
+  // A finding may use fewer than all the reviewed fields. Unclear, unrelated
+  // and unconfirmed information must never accompany an otherwise valid claim.
+  const keys = new Set(assessment.findings.flatMap((finding) => finding.anchors));
+  const sourceFacts = masked
+    ? []
+    : Array.from(keys, (key) => {
+        const fact = caseFile.facts.find((item) => item.key === key);
+        if (!fact || fact.clarity !== 'clear' || !confirmed.has(key)) {
+          throw new Error('Check the current evidence before continuing.');
+        }
+        return {
+          key,
+          label: pick(language, fact.label),
+          value:
+            key === 'photoFamily' || key === 'rcFamily'
+              ? vehicleFamilyLabel(fact.value, language)
+              : fact.value.trim(),
+        };
+      });
+  // Withholding only the issue date would still expose it via the estimate.
+  const deadline = !masked && ruleClockApplies(caseFile.issueDate, now) ? deadlineFor(caseFile, now) : null;
+  const hiddenDate = t(language, 'Withheld', 'तारीख़ छिपाई गई');
   return {
-    caseId: caseFile.id,
+    caseId: masked ? 'CJ-MASKED' : caseFile.id,
     synthetic: caseFile.synthetic,
     language,
     packetMode,
     generatedAt: now.toISOString(),
     number: shownChallanNumber(caseFile, packetMode, language),
+    hasNumber: duplicate || Boolean(caseFile.challanNumber.trim()),
     plate: shownPlateValue(caseFile, packetMode),
-    issue: formatDate(caseFile.issueDate, language),
-    estimate: deadline
-      ? formatDate(deadline.date, language)
-      : t(language, 'Check the portal', 'पोर्टल पर जाँचें'),
-    duplicate: caseFile.kind === 'duplicate-event',
+    issue: masked ? hiddenDate : formatDate(caseFile.issueDate, language),
+    hasEstimate: Boolean(deadline),
+    estimate: masked
+      ? hiddenDate
+      : deadline
+        ? formatDate(deadline.date, language)
+        : t(language, 'Check the portal', 'पोर्टल पर जाँचें'),
+    duplicate,
+    sourceFacts,
     claims: assessment.findings.map((finding) => ({
       id: finding.id,
       rule: finding.rule,
-      title: pick(language, finding.title),
-      statement: { en: safe(finding.neutralClaim.en), hi: safe(finding.neutralClaim.hi) },
-      anchors: finding.anchors,
+      title: findingTitle(finding, language),
+      statement: masked ? maskedClaim(finding, caseFile) : finding.neutralClaim,
+      anchors: [...finding.anchors],
       limits: finding.limitations,
     })),
   };
+}
+
+/** A saved preview or stale UI state cannot authorize a new export. */
+export function packetFor(request: PacketRequest, now = new Date()) {
+  if (request.attested !== true) throw new Error('Review and confirm current evidence first.');
+  return previewFor(request, now);
 }
 export type Packet = ReturnType<typeof packetFor>;
 
@@ -101,8 +162,9 @@ export function buildManifest(request: PacketRequest) {
   const packet = packetFor(request);
   const { caseFile, transmissionState, fileHashes, files, packetMode } = request;
   const redacted = packetMode === 'redacted';
+  const entryMethod = packet.synthetic ? 'synthetic' : (caseFile.entryMethod ?? 'manual');
   return {
-    schemaVersion: '1.1',
+    schemaVersion: '1.2',
     packetId: `${packet.caseId}-${Date.parse(packet.generatedAt)}`,
     caseId: packet.caseId,
     mode: redacted ? 'redacted_share' : 'official_handoff',
@@ -110,7 +172,14 @@ export function buildManifest(request: PacketRequest) {
     synthetic: packet.synthetic,
     generatedAt: packet.generatedAt,
     language: packet.language,
-    processing: packet.synthetic ? 'deterministic_fixture_in_browser' : processing[transmissionState],
+    entryMethod,
+    processing: processing[entryMethod],
+    ...(!redacted && {
+      challanNumber: packet.hasNumber ? packet.number : null,
+      issueDate: caseFile.issueDate || null,
+      issueDateAppliesTo: caseFile.issueDate ? (packet.duplicate ? 'first_notice' : 'single_notice') : null,
+      sourceFacts: packet.sourceFacts,
+    }),
     claims: packet.claims.map((finding) => ({
       id: finding.id,
       findingRule: finding.rule,
@@ -121,13 +190,13 @@ export function buildManifest(request: PacketRequest) {
       limitationsHindi: finding.limits.map((limitation) => limitation.hi),
     })),
     files: packet.synthetic
-      ? caseFile.documentNames.map((name) => ({
-          path: name,
+      ? caseFile.documentNames.map((name, index) => ({
+          path: redacted ? `synthetic-source-${index + 1}` : name,
           sourceRole: 'synthetic_fixture',
           sha256: null,
           integrity: 'not_computed_no_source_bytes',
           included: false,
-          purpose: 'Synthetic source reference only',
+          purpose: t(packet.language, 'Fictional source reference only', 'सिर्फ़ काल्पनिक स्रोत का संदर्भ'),
         }))
       : selectedUploads(files).map(([key, file]) => {
           const sourceRole = sourceRoleName(caseFile.kind, key);
@@ -141,11 +210,16 @@ export function buildManifest(request: PacketRequest) {
               : fileHashes[key]
                 ? 'locally_computed_sha256'
                 : 'not_computed',
-            purpose: 'Citizen-supplied source reference only',
+            purpose: t(packet.language, 'Citizen-supplied source reference only', 'सिर्फ़ दिए गए स्रोत का संदर्भ'),
           };
         }),
     privacy: {
       originalUploadsIncluded: false,
+      omittedFieldsScope: t(
+        packet.language,
+        'Dedicated fields only. Original filenames and user-entered values may contain personal details.',
+        'यह सूची सिर्फ़ अलग से रखे गए फ़ील्ड की है। मूल फ़ाइल नामों और भरे गए मानों में निजी जानकारी हो सकती है।',
+      ),
       omittedFields: [
         'owner name',
         'address',
@@ -155,6 +229,7 @@ export function buildManifest(request: PacketRequest) {
         'chassis number',
         'QR payload',
         'EXIF',
+        ...(redacted ? ['source names', 'file hashes', 'source values', 'issue date'] : []),
       ],
       applicationRetention: 'browser_memory_until_reset',
       upstreamTransmission: transmission[transmissionState],
@@ -163,13 +238,18 @@ export function buildManifest(request: PacketRequest) {
     legal: {
       legalConclusionMade: false,
       officialSubmissionPerformed: false,
-      disclaimer: 'Reports observable conflicts only. Independent of the authorities. No legal advice.',
+      disclaimer: t(
+        packet.language,
+        'Reports observed differences and matches only. Independent of the authorities. No legal advice.',
+        'सिर्फ़ देखे गए अंतर और मेल का सार। विभाग से स्वतंत्र। यह क़ानूनी सलाह नहीं है।',
+      ),
     },
   };
 }
 
 export function buildBrief(packet: Packet): string {
   const { language } = packet;
+  const masked = packet.packetMode === 'redacted';
   return [
     t(
       language,
@@ -181,19 +261,23 @@ export function buildBrief(packet: Packet): string {
       'Independent summary. No filing or payment has been made.',
       'स्वतंत्र सारांश। कोई शिकायत दर्ज या भुगतान नहीं किया गया।',
     ),
-    packet.synthetic ? t(language, 'Synthetic example', 'नकली उदाहरण') : '',
-    packet.packetMode === 'redacted'
-      ? t(language, 'Masked identifiers', 'छिपाए गए पहचान नंबर')
+    packet.synthetic ? t(language, 'Fictional example. Do not submit.', 'काल्पनिक उदाहरण। जमा न करें।') : '',
+    masked
+      ? t(language, 'Masked identifiers · case dates withheld', 'पहचान नंबर और मामले की तारीख़ें छिपाई गई हैं')
       : t(language, 'Full identifiers · private', 'पूरे पहचान नंबर · निजी'),
-    `${t(language, 'Challan', 'चालान')} · ${packet.number}`,
-    packet.plate && `${t(language, 'Registration', 'पंजीकरण')} · ${packet.plate}`,
-    `${t(language, 'Issue date', 'जारी तारीख़')} · ${packet.issue}`,
-    ...packet.claims.map(
-      (claim, index) =>
-        `${index + 1}. ${pick(language, claim.statement)} [${claim.anchors.join(', ')}]\n${claim.limits.map((item) => pick(language, item)).join(' ')}`,
-    ),
-    `${t(language, 'Rule 167 estimate', 'नियम 167 का अनुमान')} · ${packet.estimate}`,
-    packet.duplicate
+    (masked || !packet.duplicate) &&
+      `${packet.duplicate ? t(language, 'Challans', 'दोनों चालान') : t(language, 'Challan', 'चालान')} · ${packet.number}`,
+    masked && packet.plate && `${t(language, 'Registration', 'पंजीकरण')} · ${packet.plate}`,
+    !masked &&
+      `${packet.duplicate ? t(language, 'First notice issue date', 'पहला चालान जारी होने की तारीख़') : t(language, 'Issue date', 'जारी तारीख़')} · ${packet.issue}`,
+    ...packet.sourceFacts.map(({ label, value }) => `${label} · ${value}`),
+    ...packet.claims.flatMap((claim) => [
+      `${claim.id} · ${claim.title}`,
+      pick(language, claim.statement),
+      ...claim.limits.map((item) => pick(language, item)),
+    ]),
+    packet.hasEstimate && `${t(language, 'Rule 167 estimate', 'नियम 167 का अनुमान')} · ${packet.estimate}`,
+    packet.hasEstimate && packet.duplicate
       ? t(language, 'The estimate covers the first notice only.', 'अनुमान सिर्फ़ पहले चालान के लिए है।')
       : '',
     t(

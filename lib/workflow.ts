@@ -1,6 +1,13 @@
-import { canConfirm, canMakePacket, type Assessment, type DemoCase } from './cases.ts';
+import {
+  canConfirm,
+  canMakePacket,
+  hasNoticeDetails,
+  noticeProblem,
+  type Assessment,
+  type DemoCase,
+} from './cases.ts';
 
-export type Stage = 'home' | 'scam' | 'upload' | 'processing' | 'review' | 'result' | 'packet';
+export type Stage = 'home' | 'payment' | 'scam' | 'upload' | 'processing' | 'review' | 'result' | 'packet';
 export interface Review {
   caseFile: DemoCase;
   confirmed: Set<string>;
@@ -20,7 +27,16 @@ export function changeReview(review: Review, action: ReviewAction): Review {
   const { caseFile } = review;
   const { key } = action;
   if (action.kind === 'detail') {
-    return { ...review, caseFile: { ...caseFile, [key]: action.value } };
+    const confirmed = new Set(review.confirmed);
+    confirmed.delete('notice');
+    return { confirmed, caseFile: { ...caseFile, [key]: action.value } };
+  }
+  if (action.kind === 'confirm' && key === 'notice') {
+    if (!hasNoticeDetails(caseFile) || noticeProblem(caseFile)) return review;
+    const confirmed = new Set(review.confirmed);
+    if (confirmed.has(key)) confirmed.delete(key);
+    else confirmed.add(key);
+    return { caseFile, confirmed };
   }
   const target = caseFile.facts.find((fact) => fact.key === key);
   if (!target) return review;
@@ -58,6 +74,7 @@ export function changeReview(review: Review, action: ReviewAction): Review {
 export function allowedStage(requested: unknown, assessment: Assessment | null): Stage {
   switch (requested) {
     case 'home':
+    case 'payment':
     case 'scam':
     case 'upload':
       return requested;

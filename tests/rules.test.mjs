@@ -26,17 +26,21 @@ function confirmDecisive(caseFile) {
 }
 
 function mockImage(name) {
-  return { name, type: 'image/png', data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' };
+  return {
+    name,
+    type: 'image/png',
+    data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  };
 }
 
 test('clear vehicle mismatch produces two packet-ready findings', () => {
   const caseFile = cloneCase(cases['wrong-vehicle']);
   const assessment = assessCase(caseFile, confirmDecisive(caseFile));
   assert.equal(assessment.outcome, 'supported');
-  assert.deepEqual(assessment.findings.map((finding) => finding.rule), [
-    'REGISTRATION_MARK_CONFLICT',
-    'VEHICLE_FAMILY_CONFLICT',
-  ]);
+  assert.deepEqual(
+    assessment.findings.map((finding) => finding.rule),
+    ['REGISTRATION_MARK_CONFLICT', 'VEHICLE_FAMILY_CONFLICT'],
+  );
   assert.ok(assessment.findings.every((finding) => finding.packetEligible));
 });
 
@@ -53,7 +57,9 @@ test('exact duplicate event is supported only across distinct challan numbers', 
   const caseFile = cloneCase(cases['duplicate-event']);
   const confirmed = confirmDecisive(caseFile);
   assert.equal(assessCase(caseFile, confirmed).outcome, 'supported');
-  caseFile.facts.find((fact) => fact.key === 'challanB').value = caseFile.facts.find((fact) => fact.key === 'challanA').value;
+  caseFile.facts.find((fact) => fact.key === 'challanB').value = caseFile.facts.find(
+    (fact) => fact.key === 'challanA',
+  ).value;
   assert.equal(assessCase(caseFile, confirmed).outcome, 'none');
 });
 
@@ -111,7 +117,7 @@ test('unclear vehicle-family sources abstain instead of claiming no ground', () 
   byKey.photoFamily.clarity = 'unclear';
   const assessment = assessCase(caseFile, confirmDecisive(caseFile));
   assert.equal(assessment.outcome, 'unable');
-  assert.match(assessment.headline.en, /vehicle family/i);
+  assert.match(assessment.headline.en, /vehicle type/i);
   assert.equal(assessment.findings.length, 0);
 });
 
@@ -120,7 +126,9 @@ test('citizen-supplied findings use source-neutral counter-checks', () => {
   caseFile.synthetic = false;
   const assessment = assessCase(caseFile, confirmDecisive(caseFile));
   assert.equal(assessment.outcome, 'supported');
-  const prose = assessment.counterChecks.flatMap((item) => [item.explanation.en, item.explanation.hi]).join(' ');
+  const prose = assessment.counterChecks
+    .flatMap((item) => [item.explanation.en, item.explanation.hi])
+    .join(' ');
   assert.doesNotMatch(prose, /synthetic|नकली/i);
   assert.match(prose, /citizen confirmed|नागरिक ने/iu);
 });
@@ -146,13 +154,22 @@ test('live extraction endpoint rejects excess documents before upstream processi
   process.env.OPENAI_API_KEY = 'test-key';
   try {
     const { POST } = await import('../app/api/analyze/route.ts');
-    const response = await POST(new Request('http://localhost/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ documents: [mockImage('1.png'), mockImage('2.png'), mockImage('3.png'), mockImage('4.png')] }) }));
+    const response = await POST(
+      new Request('http://localhost/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          documents: [mockImage('1.png'), mockImage('2.png'), mockImage('3.png'), mockImage('4.png')],
+        }),
+      }),
+    );
     const body = await response.json();
     assert.equal(response.status, 400);
     assert.equal(body.code, 'TOO_MANY_DOCUMENTS');
     assert.equal(response.headers.get('cache-control'), 'no-store');
   } finally {
-    if (previous) process.env.OPENAI_API_KEY = previous; else delete process.env.OPENAI_API_KEY;
+    if (previous) process.env.OPENAI_API_KEY = previous;
+    else delete process.env.OPENAI_API_KEY;
   }
 });
 
@@ -161,12 +178,19 @@ test('live extraction endpoint rejects a null JSON body without throwing', async
   process.env.OPENAI_API_KEY = 'test-key';
   try {
     const { POST } = await import('../app/api/analyze/route.ts');
-    const response = await POST(new Request('http://localhost/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'null' }));
+    const response = await POST(
+      new Request('http://localhost/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: 'null',
+      }),
+    );
     const body = await response.json();
     assert.equal(response.status, 400);
     assert.equal(body.code, 'MISSING_DOCUMENTS');
   } finally {
-    if (previous) process.env.OPENAI_API_KEY = previous; else delete process.env.OPENAI_API_KEY;
+    if (previous) process.env.OPENAI_API_KEY = previous;
+    else delete process.env.OPENAI_API_KEY;
   }
 });
 
@@ -174,16 +198,45 @@ test('live extraction endpoint rejects structurally invalid model output', async
   const previousKey = process.env.OPENAI_API_KEY;
   const previousFetch = globalThis.fetch;
   process.env.OPENAI_API_KEY = 'test-key';
-  globalThis.fetch = async () => new Response(JSON.stringify({ output_text: JSON.stringify({ challanNumber: null, issueDate: '2026-02-30', recordPlate: null, photoPlate: null, rcPlate: null, photoFamily: 'Unknown', rcFamily: 'Unknown', occurredAt: null, location: null, offence: null, amount: null, notes: [] }) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        output_text: JSON.stringify({
+          challanNumber: null,
+          issueDate: '2026-02-30',
+          recordPlate: null,
+          photoPlate: null,
+          rcPlate: null,
+          photoFamily: 'Unknown',
+          rcFamily: 'Unknown',
+          occurredAt: null,
+          location: null,
+          offence: null,
+          amount: null,
+          notes: [],
+        }),
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
   try {
     const { POST } = await import('../app/api/analyze/route.ts');
-    const response = await POST(new Request('http://localhost/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: true, documents: [mockImage('challan.png'), mockImage('vehicle.png')] }) }));
+    const response = await POST(
+      new Request('http://localhost/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          consent: true,
+          documents: [mockImage('challan.png'), mockImage('vehicle.png')],
+        }),
+      }),
+    );
     const body = await response.json();
     assert.equal(response.status, 502);
     assert.equal(body.code, 'INVALID_EXTRACTION');
   } finally {
     globalThis.fetch = previousFetch;
-    if (previousKey) process.env.OPENAI_API_KEY = previousKey; else delete process.env.OPENAI_API_KEY;
+    if (previousKey) process.env.OPENAI_API_KEY = previousKey;
+    else delete process.env.OPENAI_API_KEY;
   }
 });
 
@@ -203,21 +256,49 @@ test('Scam Shield flags fake challan APKs and lookalike destinations without ope
 });
 
 test('Scam Shield recognises exact HTTPS eChallan and mParivahan hostnames', () => {
-  const official = inspectChallanMessage({ message: 'https://echallan.parivahan.gov.in/index/check-challan-status', channel: 'other', clicked: false, installed: false, paid: false, sharedCredentials: false });
+  const official = inspectChallanMessage({
+    message: 'https://echallan.parivahan.gov.in/index/check-challan-status',
+    channel: 'other',
+    clicked: false,
+    installed: false,
+    paid: false,
+    sharedCredentials: false,
+  });
   assert.equal(official.outcome, 'unverified');
   assert.equal(official.destinations[0].classification, 'official');
 
-  const mParivahan = inspectChallanMessage({ message: 'https://mparivahan.parivahan.gov.in/', channel: 'other', clicked: false, installed: false, paid: false, sharedCredentials: false });
+  const mParivahan = inspectChallanMessage({
+    message: 'https://mparivahan.parivahan.gov.in/',
+    channel: 'other',
+    clicked: false,
+    installed: false,
+    paid: false,
+    sharedCredentials: false,
+  });
   assert.equal(mParivahan.outcome, 'unverified');
   assert.equal(mParivahan.destinations[0].classification, 'official');
 
-  const lookalike = inspectChallanMessage({ message: 'https://echallan.parivahan.gov.in.example/pay', channel: 'sms', clicked: false, installed: false, paid: false, sharedCredentials: false });
+  const lookalike = inspectChallanMessage({
+    message: 'https://echallan.parivahan.gov.in.example/pay',
+    channel: 'sms',
+    clicked: false,
+    installed: false,
+    paid: false,
+    sharedCredentials: false,
+  });
   assert.equal(lookalike.outcome, 'danger');
   assert.equal(lookalike.destinations[0].classification, 'lookalike');
 });
 
 test('Scam Shield routes financial or credential exposure to emergency response', () => {
-  const assessment = inspectChallanMessage({ message: 'I sent the payment and shared my OTP', channel: 'call', clicked: true, installed: false, paid: true, sharedCredentials: true });
+  const assessment = inspectChallanMessage({
+    message: 'I sent the payment and shared my OTP',
+    channel: 'call',
+    clicked: true,
+    installed: false,
+    paid: true,
+    sharedCredentials: true,
+  });
   assert.equal(assessment.outcome, 'danger');
   assert.equal(assessment.track, 'emergency');
   assert.ok(assessment.signals.some((signal) => signal.id === 'paid'));
@@ -225,7 +306,14 @@ test('Scam Shield routes financial or credential exposure to emergency response'
 });
 
 test('Scam Shield catches bare lookalike domains and uses the selected WhatsApp context', () => {
-  const assessment = inspectChallanMessage({ message: 'RTO challan details at echallan-payment.example/pay', channel: 'whatsapp', clicked: false, installed: false, paid: false, sharedCredentials: false });
+  const assessment = inspectChallanMessage({
+    message: 'RTO challan details at echallan-payment.example/pay',
+    channel: 'whatsapp',
+    clicked: false,
+    installed: false,
+    paid: false,
+    sharedCredentials: false,
+  });
   assert.equal(assessment.outcome, 'danger');
   assert.equal(assessment.destinations[0].hostname, 'echallan-payment.example');
   assert.ok(assessment.signals.some((signal) => signal.id === 'whatsapp-challan'));
@@ -245,16 +333,37 @@ test('Scam Shield reads Devanagari and Hinglish lures, not only English ones', (
   assert.ok(hindi.signals.some((signal) => signal.id === 'threat'));
   assert.ok(hindi.signals.some((signal) => signal.id === 'whatsapp-challan'));
 
-  const otpHindi = inspectChallanMessage({ message: 'चालान रद्द करने के लिए ओटीपी बताइए', channel: 'call', clicked: false, installed: false, paid: false, sharedCredentials: false });
+  const otpHindi = inspectChallanMessage({
+    message: 'चालान रद्द करने के लिए ओटीपी बताइए',
+    channel: 'call',
+    clicked: false,
+    installed: false,
+    paid: false,
+    sharedCredentials: false,
+  });
   assert.ok(otpHindi.signals.some((signal) => signal.id === 'credentials'));
 });
 
 test('recovery plan is ordered containment first and is written in both languages', () => {
-  const installed = responseSteps({ message: '', channel: 'sms', clicked: false, installed: true, paid: false, sharedCredentials: false });
+  const installed = responseSteps({
+    message: '',
+    channel: 'sms',
+    clicked: false,
+    installed: true,
+    paid: false,
+    sharedCredentials: false,
+  });
   assert.match(installed[0].en, /Disconnect/i);
   assert.match(installed[1].en, /1930/);
 
-  const paid = responseSteps({ message: '', channel: 'sms', clicked: false, installed: false, paid: true, sharedCredentials: false });
+  const paid = responseSteps({
+    message: '',
+    channel: 'sms',
+    clicked: false,
+    installed: false,
+    paid: true,
+    sharedCredentials: false,
+  });
   assert.match(paid[0].en, /1930/);
 
   for (const step of [...installed, ...paid]) {
@@ -277,7 +386,19 @@ test('Scam Shield distinguishes a downloaded APK from an installed one', () => {
   assert.equal(downloaded.outcome, 'suspicious');
   assert.equal(downloaded.track, 'report-attempt');
   assert.ok(downloaded.signals.some((signal) => signal.id === 'downloaded'));
-  assert.match(responseSteps({ message: '', channel: 'sms', clicked: true, downloaded: true, installed: false, grantedPermissions: false, paid: false, sharedCredentials: false })[0].en, /Do not open/i);
+  assert.match(
+    responseSteps({
+      message: '',
+      channel: 'sms',
+      clicked: true,
+      downloaded: true,
+      installed: false,
+      grantedPermissions: false,
+      paid: false,
+      sharedCredentials: false,
+    })[0].en,
+    /Do not open/i,
+  );
 
   const permissions = inspectChallanMessage({
     message: '',
@@ -292,8 +413,32 @@ test('Scam Shield distinguishes a downloaded APK from an installed one', () => {
   assert.equal(permissions.outcome, 'danger');
   assert.equal(permissions.track, 'emergency');
   assert.ok(permissions.signals.some((signal) => signal.id === 'permissions'));
-  assert.match(responseSteps({ message: '', channel: 'whatsapp', clicked: true, downloaded: true, installed: true, grantedPermissions: true, paid: false, sharedCredentials: false })[2].en, /uninstall/i);
-  assert.match(responseSteps({ message: '', channel: 'whatsapp', clicked: true, downloaded: true, installed: true, grantedPermissions: true, paid: false, sharedCredentials: false })[3].en, /Play Protect/i);
+  assert.match(
+    responseSteps({
+      message: '',
+      channel: 'whatsapp',
+      clicked: true,
+      downloaded: true,
+      installed: true,
+      grantedPermissions: true,
+      paid: false,
+      sharedCredentials: false,
+    })[2].en,
+    /uninstall/i,
+  );
+  assert.match(
+    responseSteps({
+      message: '',
+      channel: 'whatsapp',
+      clicked: true,
+      downloaded: true,
+      installed: true,
+      grantedPermissions: true,
+      paid: false,
+      sharedCredentials: false,
+    })[3].en,
+    /Play Protect/i,
+  );
   for (const signal of [...downloaded.signals, ...permissions.signals]) {
     assertBilingual(signal.title, `${signal.id}.title`);
     assertBilingual(signal.detail, `${signal.id}.detail`);
@@ -301,7 +446,12 @@ test('Scam Shield distinguishes a downloaded APK from an installed one', () => {
 });
 
 test('every Scam Shield escape route is a fixed HTTPS official destination', () => {
-  const allowedHosts = new Set(['echallan.parivahan.gov.in', 'www.cybercrime.gov.in', 'sancharsaathi.gov.in', 'www.cert-in.org.in']);
+  const allowedHosts = new Set([
+    'echallan.parivahan.gov.in',
+    'www.cybercrime.gov.in',
+    'sancharsaathi.gov.in',
+    'www.cert-in.org.in',
+  ]);
   for (const route of officialSafetyUrls) {
     const parsed = new URL(route);
     assert.equal(parsed.protocol, 'https:');
@@ -361,7 +511,8 @@ test('every assessment outcome is presentable in Hindi', () => {
 
 test('every scam signal and destination verdict is presentable in Hindi', () => {
   const assessment = inspectChallanMessage({
-    message: 'FINAL WARNING pay ₹2,000 at http://echallan-parivahan.example/pay or share your OTP. Install RTO-Challan.apk via bit.ly/x and use AnyDesk.',
+    message:
+      'FINAL WARNING pay ₹2,000 at http://echallan-parivahan.example/pay or share your OTP. Install RTO-Challan.apk via bit.ly/x and use AnyDesk.',
     channel: 'whatsapp',
     clicked: true,
     installed: true,
@@ -376,7 +527,8 @@ test('every scam signal and destination verdict is presentable in Hindi', () => 
     assertBilingual(signal.title, `signal.${signal.id}.title`);
     assertBilingual(signal.detail, `signal.${signal.id}.detail`);
   }
-  for (const destination of assessment.destinations) assertBilingual(destination.explanation, `destination.${destination.hostname}`);
+  for (const destination of assessment.destinations)
+    assertBilingual(destination.explanation, `destination.${destination.hostname}`);
 });
 
 test('dates render in the reader’s own language', () => {
@@ -399,7 +551,8 @@ test('every next-step destination is an official government host over HTTPS', ()
     const plan = nextRoutes(outcome, { status: 'open', daysLeft: 30 });
     for (const route of plan.routes) {
       assert.ok(allowed.has(route.url), `unexpected destination ${route.url}`);
-      if (route.secondary) assert.ok(allowed.has(route.secondary.url), `unexpected secondary ${route.secondary.url}`);
+      if (route.secondary)
+        assert.ok(allowed.has(route.secondary.url), `unexpected secondary ${route.secondary.url}`);
     }
   }
 });
@@ -410,7 +563,10 @@ test('next steps stay available when no contradiction was supported', () => {
 
   // Routes are identical; only the framing changes. Hiding official routes from
   // somebody whose grounds this tool cannot see would be the wrong call.
-  assert.deepEqual(none.routes.map((route) => route.id), supported.routes.map((route) => route.id));
+  assert.deepEqual(
+    none.routes.map((route) => route.id),
+    supported.routes.map((route) => route.id),
+  );
   assert.notEqual(pickEn(none.lead), pickEn(supported.lead));
   assert.match(pickEn(none.lead), /not the same as the challan being correct/i);
 });
@@ -427,7 +583,10 @@ test('the route plan never predicts an outcome or claims a submission', () => {
   const prose = [plan.lead, plan.caution, ...plan.routes.flatMap((r) => [r.title, r.what, r.when])]
     .map(pickEn)
     .join(' ');
-  assert.doesNotMatch(prose, /\b(will be (cancelled|dismissed|waived)|guaranteed|we (will )?(file|submit)|on your behalf)\b/i);
+  assert.doesNotMatch(
+    prose,
+    /\b(will be (cancelled|dismissed|waived)|guaranteed|we (will )?(file|submit)|on your behalf)\b/i,
+  );
   assert.match(pickEn(plan.lead), /Nothing has been submitted|open each of them yourself/i);
 });
 
@@ -487,9 +646,13 @@ test('security headers are identical in next.config.ts and public/_headers', asy
 test('submission pack stays inside the hackathon summary and video limits', async () => {
   const { readFile } = await import('node:fs/promises');
   const submission = await readFile(new URL('../SUBMISSION.md', import.meta.url), 'utf8');
-  assert.ok(submission.includes(`https://github.com/Deftsalt-debug/challan-jaanch/blob/${receipt.revision}/${receipt.path}`));
-  assert.match(receipt.sha256,/^[0-9a-f]{64}$/u);
-  assert.equal(checkDuration(Buffer.from(receipt.movieHeader,'base64')),107.5);
+  assert.ok(
+    submission.includes(
+      `https://github.com/Deftsalt-debug/challan-jaanch/blob/${receipt.revision}/${receipt.path}`,
+    ),
+  );
+  assert.match(receipt.sha256, /^[0-9a-f]{64}$/u);
+  assert.equal(checkDuration(Buffer.from(receipt.movieHeader, 'base64')), 107.5);
 
   const summary = submission.match(/## Project summary\s+([\s\S]*?)\s+\*\*Word count:/u)?.[1]?.trim();
   const declared = Number(submission.match(/\*\*Word count:\*\*\s+(\d+)/u)?.[1]);
@@ -500,7 +663,7 @@ test('submission pack stays inside the hackathon summary and video limits', asyn
 });
 
 // Packet privacy and transmission are tested by invoking the actual generators,
- // the route and the browser, in workflow, extraction and Playwright tests.
+// the route and the browser, in workflow, extraction and Playwright tests.
 
 test('nonempty unreviewed fields cannot become findings even if confirmation keys are supplied', () => {
   const caseFile = cloneCase(cases['wrong-vehicle']);
@@ -537,13 +700,19 @@ test('a citizen can build either comparison type without any files', () => {
   const vehicle = buildManualCase('wrong-vehicle', {}, []);
   assert.equal(vehicle.synthetic, false);
   assert.equal(vehicle.challanNumber, '');
-  assert.deepEqual(vehicle.facts.map((fact) => fact.key), ['recordPlate', 'photoPlate', 'rcPlate', 'photoFamily', 'rcFamily']);
+  assert.deepEqual(
+    vehicle.facts.map((fact) => fact.key),
+    ['recordPlate', 'photoPlate', 'rcPlate', 'photoFamily', 'rcFamily'],
+  );
   assert.ok(vehicle.facts.every((fact) => fact.clarity === 'unreviewed'));
   assert.equal(assessCase(vehicle, confirmDecisive(vehicle)).outcome, 'review');
 
   const duplicate = buildManualCase('duplicate-event', {}, []);
   assert.equal(duplicate.kind, 'duplicate-event');
-  assert.deepEqual(duplicate.facts.map((fact) => fact.key), ['challanA', 'challanB', 'captureA', 'captureB', 'eventA', 'eventB']);
+  assert.deepEqual(
+    duplicate.facts.map((fact) => fact.key),
+    ['challanA', 'challanB', 'captureA', 'captureB', 'eventA', 'eventB'],
+  );
   for (const fact of duplicate.facts) {
     assertBilingual(fact.label, `manual.${fact.key}.label`);
     assertBilingual(fact.sourceLabel, `manual.${fact.key}.sourceLabel`);
@@ -555,7 +724,14 @@ test('a citizen can build either comparison type without any files', () => {
 
 test('a typed duplicate-event case is judged on trimmed, case-folded identifiers', () => {
   const caseFile = buildManualCase('duplicate-event', {}, []);
-  const values = { challanA: 'MH-2026-3001', challanB: 'mh-2026-3002', captureA: 'cam-44-000771 ', captureB: 'CAM-44-000771', eventA: '18:07:04 · CAM-44 · ₹500', eventB: '18:07:04  · cam-44 · ₹500' };
+  const values = {
+    challanA: 'MH-2026-3001',
+    challanB: 'mh-2026-3002',
+    captureA: 'cam-44-000771 ',
+    captureB: 'CAM-44-000771',
+    eventA: '2026-08-14 · 18:07:04 · CAM-44 · ₹500',
+    eventB: '2026-08-14 · 18:07:04  · cam-44 · ₹500',
+  };
   for (const fact of caseFile.facts) {
     fact.value = values[fact.key];
     fact.clarity = 'clear';
@@ -565,11 +741,28 @@ test('a typed duplicate-event case is judged on trimmed, case-folded identifiers
   assert.equal(assessment.findings[0].rule, 'EXACT_DUPLICATE_EVENT');
 
   caseFile.facts.find((fact) => fact.key === 'challanB').value = ' mh-2026-3001';
-  assert.equal(assessCase(caseFile, confirmDecisive(caseFile)).outcome, 'none', 'the same number with different spacing is one record, not two');
+  assert.equal(
+    assessCase(caseFile, confirmDecisive(caseFile)).outcome,
+    'none',
+    'the same number with different spacing is one record, not two',
+  );
 });
 
 test('AI-extracted values still start unreviewed and an invalid date is dropped', () => {
-  const caseFile = buildManualCase('wrong-vehicle', { recordPlate: 'ZZ00CJ0001', photoPlate: 'ZZ00CJ0007', rcPlate: 'ZZ00CJ0001', photoFamily: 'Two-wheeler', rcFamily: 'Passenger car', issueDate: '2026-02-30', challanNumber: ' DEMO-1 ' }, ['challan.pdf'], 'ai');
+  const caseFile = buildManualCase(
+    'wrong-vehicle',
+    {
+      recordPlate: 'ZZ00CJ0001',
+      photoPlate: 'ZZ00CJ0007',
+      rcPlate: 'ZZ00CJ0001',
+      photoFamily: 'Two-wheeler',
+      rcFamily: 'Passenger car',
+      issueDate: '2026-02-30',
+      challanNumber: ' DEMO-1 ',
+    },
+    ['challan.pdf'],
+    'ai',
+  );
   assert.equal(caseFile.issueDate, '');
   assert.equal(caseFile.challanNumber, 'DEMO-1');
   assert.ok(caseFile.facts.every((fact) => fact.clarity === 'unreviewed'));
@@ -598,8 +791,20 @@ test('masking never leaks fragments of a placeholder or padded value', () => {
  * lookalike would teach citizens to distrust the real thing.
  */
 test('Scam Shield treats genuine .gov.in hosts as government, not lookalike', () => {
-  const quiet = { channel: 'sms', clicked: false, downloaded: false, installed: false, grantedPermissions: false, paid: false, sharedCredentials: false };
-  for (const url of ['https://mahatrafficechallan.gov.in/payechallan/PaymentService.htm', 'https://echallan.tspolice.gov.in/publicview/', 'https://traffic.delhipolice.gov.in/notice/']) {
+  const quiet = {
+    channel: 'sms',
+    clicked: false,
+    downloaded: false,
+    installed: false,
+    grantedPermissions: false,
+    paid: false,
+    sharedCredentials: false,
+  };
+  for (const url of [
+    'https://mahatrafficechallan.gov.in/payechallan/PaymentService.htm',
+    'https://echallan.tspolice.gov.in/publicview/',
+    'https://traffic.delhipolice.gov.in/notice/',
+  ]) {
     const result = inspectChallanMessage({ ...quiet, message: `Your challan is at ${url}` });
     assert.equal(result.destinations[0].classification, 'government', url);
     assert.equal(result.outcome, 'unverified', url);
@@ -608,16 +813,38 @@ test('Scam Shield treats genuine .gov.in hosts as government, not lookalike', ()
   }
 
   // Only the registrable suffix counts. Lookalikes and HTTP still fail.
-  assert.equal(inspectChallanMessage({ ...quiet, message: 'https://echallan.parivahan.gov.in.example/pay' }).destinations[0].classification, 'lookalike');
-  assert.equal(inspectChallanMessage({ ...quiet, message: 'https://evil-gov.in/pay' }).destinations[0].classification, 'unverified');
-  assert.equal(inspectChallanMessage({ ...quiet, message: 'https://gov.in/pay' }).destinations[0].classification, 'unverified');
+  assert.equal(
+    inspectChallanMessage({ ...quiet, message: 'https://echallan.parivahan.gov.in.example/pay' })
+      .destinations[0].classification,
+    'lookalike',
+  );
+  assert.equal(
+    inspectChallanMessage({ ...quiet, message: 'https://evil-gov.in/pay' }).destinations[0].classification,
+    'unverified',
+  );
+  assert.equal(
+    inspectChallanMessage({ ...quiet, message: 'https://gov.in/pay' }).destinations[0].classification,
+    'unverified',
+  );
   const http = inspectChallanMessage({ ...quiet, message: 'http://mahatrafficechallan.gov.in/pay' });
-  assert.equal(http.destinations[0].classification, 'lookalike', 'an unencrypted link is not treated as the government portal');
+  assert.equal(
+    http.destinations[0].classification,
+    'unverified',
+    'an unencrypted link is not treated as the government portal',
+  );
   assert.ok(http.signals.some((signal) => signal.id.startsWith('http-')));
 });
 
 test('Scam Shield flags a UPI handle for verification without claiming ownership or fraud', () => {
-  const quiet = { channel: 'whatsapp', clicked: false, downloaded: false, installed: false, grantedPermissions: false, paid: false, sharedCredentials: false };
+  const quiet = {
+    channel: 'whatsapp',
+    clicked: false,
+    downloaded: false,
+    installed: false,
+    grantedPermissions: false,
+    paid: false,
+    sharedCredentials: false,
+  };
   const result = inspectChallanMessage({ ...quiet, message: 'Send payment to trafficfine.rto@ybl today' });
   assert.equal(result.outcome, 'suspicious');
   assert.ok(result.signals.some((signal) => signal.id === 'upi-handle'));
@@ -635,12 +862,17 @@ test('Scam Shield flags a UPI handle for verification without claiming ownership
 });
 
 test('only plain HTTPS origins receive a known-host label and paths stay private', () => {
-  const inspect = (message) => inspectChallanMessage({message, channel:'sms'}).destinations[0];
+  const inspect = (message) => inspectChallanMessage({ message, channel: 'sms' }).destinations[0];
   const origin = 'echallan.parivahan.gov.in';
-  for(const address of [origin, 'https://'+origin+':8443', 'https://demo@'+origin+'/private', origin+':8080']) {
-    assert.equal(inspect(address).classification,'unverified',address);
+  for (const address of [
+    origin,
+    'https://' + origin + ':8443',
+    'https://demo@' + origin + '/private',
+    origin + ':8080',
+  ]) {
+    assert.equal(inspect(address).classification, 'unverified', address);
   }
-  const known = inspect('https://'+origin+'/private/1234?ref=567');
-  assert.equal(known.classification,'official');
+  const known = inspect('https://' + origin + '/private/1234?ref=567');
+  assert.equal(known.classification, 'official');
   assert.equal(known.display, origin);
 });

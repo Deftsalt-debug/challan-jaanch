@@ -1,4 +1,4 @@
-import { t, type Language } from './i18n';
+import { t, type Language } from './i18n.ts';
 import type { Outcome } from './cases';
 import type { Stage } from './workflow';
 
@@ -9,10 +9,15 @@ export function guideText(stage: Stage, language: Language, outcome?: Outcome) {
       'Compare a challan, check a message or find out how to follow up on an earlier payment.',
       'चालान मिलाएँ, संदेश जाँचें या पुराने भुगतान की जानकारी पाने का तरीका देखें।',
     ),
+    payment: t(
+      language,
+      'Choose where you paid and what happened. Check the receipt with that service before paying again.',
+      'कहाँ भुगतान किया और क्या हुआ, यह चुनें। फिर से भुगतान करने से पहले उसी सेवा पर रसीद जाँचें।',
+    ),
     upload: t(
       language,
-      'Choose the records to compare. Enter the fields yourself or give separate permission to send the selected files for AI reading.',
-      'तुलना के लिए रिकॉर्ड चुनें। विवरण ख़ुद भरें या AI के लिए चुनी गई फ़ाइलें भेजने की अलग अनुमति दें।',
+      'Choose the records to compare. Enter details yourself. Where available, AI reading needs separate permission before any files are sent.',
+      'तुलना के लिए रिकॉर्ड चुनें। विवरण ख़ुद भरें। जहाँ AI सुविधा है, वहाँ फ़ाइलें भेजने से पहले अलग अनुमति ज़रूरी है।',
     ),
     processing: t(
       language,
@@ -21,20 +26,20 @@ export function guideText(stage: Stage, language: Language, outcome?: Outcome) {
     ),
     review: t(
       language,
-      'Open the source panel to check your records. Confirm each required value, even if you mark the original unclear. Editing a value removes its confirmation.',
-      'स्रोत खोलकर रिकॉर्ड जाँचें। मूल अस्पष्ट हो तब भी हर ज़रूरी मान की पुष्टि करें। मान बदलते ही उसकी पुष्टि हट जाती है।',
+      'Check each entry against the original. If you cannot read it, confirm that it is unclear. Editing an entry removes its confirmation.',
+      'हर जानकारी को मूल रिकॉर्ड से मिलाएँ। पढ़ न सकें तो उसके अस्पष्ट होने की पुष्टि करें। जानकारी बदलते ही उसकी पुष्टि हट जाती है।',
     ),
     result:
       outcome === 'supported'
         ? t(
             language,
-            'Your records show a difference. Read the findings and limits before preparing a summary. Confirm any date with the issuing authority.',
-            'रिकॉर्ड में अंतर है। सार बनाने से पहले नतीजे और सीमाएँ पढ़ें। तारीख़ की पुष्टि जारी करने वाले विभाग से करें।',
+            'Read what the records show and what still needs checking before preparing a summary. Confirm any date with the issuing authority.',
+            'सार बनाने से पहले पढ़ें कि रिकॉर्ड में क्या दिखता है और क्या जाँचना बाकी है। तारीख़ की पुष्टि जारी करने वाले विभाग से करें।',
           )
         : t(
             language,
-            'These records do not support a report. Check the originals and review the reasons shown.',
-            'इन रिकॉर्ड से रिपोर्ट नहीं बन सकती। मूल रिकॉर्ड और दिखाए गए कारण जाँचें।',
+            'A packet is unavailable for this result. Read the reason and check the original records. You can still contact the issuer.',
+            'इस नतीजे पर पैकेट नहीं बन सकता। कारण पढ़ें और मूल रिकॉर्ड जाँचें। फिर भी आप चालान जारी करने वाले विभाग से संपर्क कर सकते हैं।',
           ),
     packet: t(
       language,

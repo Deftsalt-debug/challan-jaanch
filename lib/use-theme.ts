@@ -6,14 +6,14 @@ import { preference } from './preference';
 export type ThemeChoice = 'system' | 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'challan-jaanch:theme';
 
-const useChoice = preference<ThemeChoice>(
+export const useThemeChoice = preference<ThemeChoice>(
   THEME_STORAGE_KEY,
   'system',
   (value): value is ThemeChoice => value === 'system' || value === 'light' || value === 'dark',
 );
 
 export function useTheme() {
-  const [theme, setTheme] = useChoice();
+  const [theme, setTheme] = useThemeChoice();
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'system') delete root.dataset.theme;

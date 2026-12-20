@@ -1,308 +1,348 @@
 'use client';
 
+import { useRef, useState } from 'react';
+import type { Assessment } from '../../lib/cases';
+import { grievanceFor } from '../../lib/grievance';
+import { type Language, pick, t } from '../../lib/i18n';
+import { buildBrief, previewFor, type EvidenceSources, type Packet } from '../../lib/packet';
+import { GRIEVANCE_URL } from '../../lib/routes';
 import { usePacket } from '../../lib/use-packet';
 import type { Review } from '../../lib/workflow';
-import { shownChallanNumber, shownPlateValue, type EvidenceSources } from '../../lib/packet';
-import {
-  Assessment,
-  deadlineFor,
-  formatDate,
-  isValidIsoDate,
-  redactCaseText,
-  ruleClockApplies,
-} from '../../lib/cases';
-import { Language, pick, t } from '../../lib/i18n';
-import { OFFICIAL_ECHALLAN_URL } from '../../lib/scam-shield';
+import { CopyAction } from '../CopyAction';
+import { Icon } from '../Icon';
 import { NextSteps } from '../NextSteps';
-import { Callout, Segmented } from '../ui';
+import { TransferNotice } from '../TransferNotice';
+import { Segmented } from '../ui';
 
 interface PacketScreenProps extends Review, EvidenceSources {
   language: Language;
   assessment: Assessment;
   onReview: () => void;
+  onMask: () => void;
+  onPayment: () => void;
+}
+
+function PortalNote({ packet }: { packet: Packet }) {
+  const { language } = packet;
+  const draft = grievanceFor(packet);
+  const [text, setText] = useState(draft);
+  return (
+    <div className="portal-note">
+      <label className="field-label" htmlFor="portal-text">
+        {t(language, 'Edit the suggested wording', 'सुझाया गया मसौदा बदलें')}
+      </label>
+      <p className="help mb-3" id="portal-warning">
+        {t(
+          language,
+          'Changes affect this note only. Anything you type is copied as written, even in masked mode.',
+          'बदलाव सिर्फ़ इस मसौदे पर लागू होंगे। छिपे नंबर के मोड में भी आप जो लिखेंगे, वैसा ही कॉपी होगा।',
+        )}
+      </p>
+      <textarea
+        id="portal-text"
+        maxLength={500}
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        aria-describedby="portal-warning note-count"
+        value={text}
+        rows={7}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <div className="note-edit">
+        <span id="note-count" className="help">
+          {text.length}/500 {t(language, 'characters', 'अक्षर')}
+        </span>
+        <button className="text-button" disabled={text === draft} onClick={() => setText(draft)}>
+          {t(language, 'Restore draft', 'मसौदा वापस लाएँ')}
+        </button>
+      </div>
+      {text !== draft && (
+        <p className="help mb-3" role="status">
+          {t(
+            language,
+            'Copy your edits before changing mode, language or approval, or leaving this page. Those actions reset this note.',
+            'मोड, भाषा या मंज़ूरी बदलने या पेज छोड़ने से पहले अपना मसौदा कॉपी करें। इनसे बदलाव मिट जाते हैं।',
+          )}
+        </p>
+      )}
+      <CopyAction
+        language={language}
+        text={text}
+        label={t(language, 'Copy grievance note', 'शिकायत का मसौदा कॉपी करें')}
+        fallbackLabel={t(language, 'Grievance note to copy', 'कॉपी करने के लिए शिकायत का मसौदा')}
+      />
+    </div>
+  );
+}
+
+function PacketPreview({ packet, onReview }: { packet: Packet; onReview: () => void }) {
+  const { language } = packet;
+  return (
+    <section className="packet-preview">
+      <div className="preview-head">
+        <h2 className="h2">{t(language, 'Evidence summary', 'साक्ष्य का सार')}</h2>
+        <button className="text-button" onClick={() => onReview()}>
+          <Icon name="edit" size={16} />
+          {t(language, 'Edit facts', 'विवरण बदलें')}
+        </button>
+      </div>
+      {packet.synthetic && (
+        <p className="demo-warning">
+          {t(language, 'Fictional example. Do not submit.', 'काल्पनिक उदाहरण। जमा न करें।')}
+        </p>
+      )}
+      <dl className="reading-list">
+        {packet.hasNumber && (
+          <div>
+            <dt>
+              {packet.duplicate
+                ? t(language, 'Notice numbers', 'चालान नंबर')
+                : t(language, 'Challan number', 'चालान नंबर')}
+            </dt>
+            <dd>
+              <bdi className="mono">{packet.number}</bdi>
+            </dd>
+          </div>
+        )}
+        {packet.plate && (
+          <div>
+            <dt>{t(language, 'Registration', 'पंजीकरण नंबर')}</dt>
+            <dd>
+              <bdi className="mono">{packet.plate}</bdi>
+            </dd>
+          </div>
+        )}
+        {packet.packetMode === 'official' && (
+          <>
+            <div>
+              <dt>
+                {packet.duplicate
+                  ? t(language, 'First notice issue date', 'पहला चालान जारी होने की तारीख़')
+                  : t(language, 'Issue date', 'जारी तारीख़')}
+              </dt>
+              <dd>{packet.issue}</dd>
+            </div>
+            <div>
+              <dt>
+                {packet.duplicate
+                  ? t(language, 'First notice estimate', 'पहले चालान का अनुमान')
+                  : t(language, 'Estimated date to check', 'जाँचने की अनुमानित तारीख़')}
+              </dt>
+              <dd>{packet.estimate}</dd>
+            </div>
+          </>
+        )}
+      </dl>
+      {packet.packetMode === 'official' && packet.duplicate && (
+        <p className="help">
+          {t(
+            language,
+            'Check each notice’s dates separately with the issuer.',
+            'हर चालान की तारीख़ अलग से विभाग से जाँचें।',
+          )}
+        </p>
+      )}
+      {packet.claims.map((item) => (
+        <article key={item.id}>
+          <h3 className="h3">{item.title}</h3>
+          <p>{pick(language, item.statement)}</p>
+          {item.limits.map((limit) => (
+            <p className="help" key={limit.en}>
+              {pick(language, limit)}
+            </p>
+          ))}
+        </article>
+      ))}
+      {packet.sourceFacts.length > 0 && (
+        <details className="disclosure">
+          <summary>{t(language, 'Included source details', 'शामिल स्रोत विवरण')}</summary>
+          <dl className="reading-list">
+            {packet.sourceFacts.map((row) => (
+              <div key={row.key}>
+                <dt>{row.label}</dt>
+                <dd>
+                  <bdi>{row.value}</bdi>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
+    </section>
+  );
 }
 
 export function PacketScreen(props: PacketScreenProps) {
-  const { caseFile, language, assessment, onReview } = props;
-  const {
-    packetMode,
-    setPacketMode,
-    attested,
-    setAttested,
-    exporting,
-    exportError,
-    onDownload,
-    onManifest,
-    copyBrief,
-    copiedBrief,
-    manualCopy,
-  } = usePacket(props);
-  const shownPlate = shownPlateValue(caseFile, packetMode);
-  const shownChallan = shownChallanNumber(caseFile, packetMode, language);
-  const deadline = ruleClockApplies(caseFile.issueDate) ? deadlineFor(caseFile) : null;
-  const issueDate = isValidIsoDate(caseFile.issueDate)
-    ? formatDate(caseFile.issueDate, language)
-    : t(language, 'Not confirmed', 'पुष्ट नहीं');
-
+  const { language, caseFile, assessment, onReview, onMask, onPayment, transmissionState } = props;
+  const { packetMode, setPacketMode, attested, setAttested, exporting, exportError, onDownload, onManifest } =
+    usePacket(props);
+  const approval = useRef<HTMLInputElement>(null);
+  const masked = packetMode === 'redacted';
+  const packet = previewFor({ ...props, packetMode });
+  const brief = attested ? buildBrief(packet) : '';
+  function jump() {
+    approval.current?.focus({ preventScroll: true });
+    approval.current?.scrollIntoView({ block: 'center' });
+  }
   return (
-    <div className="container-x py-8 sm:py-12">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="eyebrow">{t(language, 'Step 4 of 4', 'चरण 4 / 4')}</p>
-          <h1 className="h1 mt-1">{t(language, 'Your evidence packet', 'आपका साक्ष्य पैकेट।')}</h1>
-          <p className="lede mt-3 max-w-2xl">
-            {t(
-              language,
-              'Review the summary before saving it. Nothing is filed or paid here.',
-              'सहेजने से पहले सार जाँचें। यहाँ भुगतान या शिकायत दर्ज नहीं होती।',
-            )}
-          </p>
-        </div>
-        <Segmented
-          value={packetMode}
-          onChange={setPacketMode}
-          label={t(language, 'Packet mode', 'पैकेट मोड')}
-          options={[
-            { id: 'redacted', label: t(language, 'Masked IDs', 'छिपे नंबर') },
-            { id: 'official', label: t(language, 'Full details', 'पूरा विवरण') },
-          ]}
-        />
-      </div>
-
-      {packetMode === 'official' && (
-        <Callout role="alert" tone="warn" className="mt-4">
+    <div className="frame workspace packet-page">
+      <header className="page-heading">
+        <h1>{t(language, 'Review your packet', 'अपना पैकेट जाँचें')}</h1>
+        <p className="lede">
           {t(
             language,
-            'This version includes full identifiers. Keep it private. Switching versions clears your approval.',
-            'इस कॉपी में पूरे पहचान नंबर हैं। इसे निजी रखें। कॉपी बदलने पर आपकी सहमति हट जाएगी।',
+            'Choose how much to share. Files are created on this device. Nothing is submitted.',
+            'तय करें कि कितनी जानकारी देनी है। फ़ाइलें इसी डिवाइस पर बनेंगी। अपने आप कुछ जमा नहीं होता।',
           )}
-        </Callout>
-      )}
-      <button
-        type="button"
-        className="btn btn-ghost mt-2 lg:hidden"
-        onClick={() => {
-          const approval = document.getElementById('packet-approval');
-          approval?.focus({ preventScroll: true });
-          approval?.closest('aside')?.scrollIntoView({ block: 'start' });
-        }}
+        </p>
+        <div className="mode-row">
+          <Segmented
+            panelId="packet-contents"
+            value={packetMode}
+            onChange={setPacketMode}
+            label={t(language, 'Packet mode', 'पैकेट का प्रकार')}
+            options={[
+              { id: 'redacted', label: t(language, 'Masked IDs', 'छिपे नंबर') },
+              { id: 'official', label: t(language, 'Full details', 'पूरा विवरण') },
+            ]}
+          />
+          <button className="text-button" onClick={jump}>
+            {t(language, 'Jump to download options', 'डाउनलोड विकल्प पर जाएँ')}
+            <Icon name="down" size={16} />
+          </button>
+        </div>
+      </header>
+      <div
+        className="split-layout export-layout"
+        id="packet-contents"
+        role="tabpanel"
+        aria-labelledby={'packet-contents-' + packetMode}
       >
-        {t(language, 'Jump to download options ↓', 'डाउनलोड के विकल्प देखें ↓')}
-      </button>
-
-      <div className="mt-4 grid gap-5 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_345px] lg:gap-8">
-        <article className="card min-w-0 wrap-anywhere p-4 sm:p-8">
-          <header className="border-b-2 border-ink pb-5">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <p className="text-sm font-semibold text-bad">
-                  {t(language, 'Not government-issued', 'सरकार द्वारा जारी नहीं')} ·{' '}
-                  {caseFile.synthetic
-                    ? t(language, 'fictional case', 'नकली नमूना')
-                    : t(language, 'citizen prepared', 'नागरिक द्वारा बनाया')}
-                </p>
-                <h2 className="h2 mt-1">
-                  {t(language, 'Citizen-prepared evidence summary', 'नागरिक द्वारा बनाया साक्ष्य सारांश')}
-                </h2>
-              </div>
-              <div className="help text-left sm:text-right">
-                <p>
-                  {t(language, 'Packet', 'पैकेट')} <span className="mono">{caseFile.id}</span>
-                </p>
-                <p>{t(language, 'Schema 1.1', 'स्कीमा 1.1')}</p>
-              </div>
-            </div>
-          </header>
-          <dl className="packet-ids grid gap-3 border-b border-line py-4 sm:grid-cols-3">
-            <div>
-              <dt className="help">{t(language, 'Challan', 'चालान')}</dt>
-              <dd className="mono mt-1 break-all font-semibold">{shownChallan}</dd>
-            </div>
-            <div>
-              <dt className="help">{t(language, 'Vehicle identifier', 'वाहन पहचान')}</dt>
-              <dd className="mono mt-1 break-all font-semibold">
-                {shownPlate || t(language, 'Not confirmed', 'पुष्ट नहीं')}
-              </dd>
-            </div>
-            <div>
-              <dt className="help">{t(language, 'Issue date', 'जारी तारीख़')}</dt>
-              <dd className="mt-1 font-semibold">{issueDate}</dd>
-            </div>
-          </dl>
-          <section className="py-6">
-            <h3 className="h3">{t(language, 'What the records show', 'रिकॉर्ड से क्या पता चलता है')}</h3>
-            <ol className="mt-4 space-y-3">
-              {assessment.findings.map((finding, index) => (
-                <li key={finding.id} className="flex gap-3 rounded-[var(--radius-sm)] bg-surface-2 p-3 sm:p-4">
-                  <span className="step-number">{index + 1}</span>
-                  <div className="min-w-0">
-                    <p className="font-semibold">{pick(language, finding.title)}</p>
-                    <p className="help mt-1">
-                      {packetMode === 'redacted'
-                        ? redactCaseText(pick(language, finding.neutralClaim), caseFile)
-                        : pick(language, finding.neutralClaim)}
-                    </p>
-                    <p className="mono mt-2 text-xs text-ink-3">
-                      {t(language, 'Sources', 'स्रोत')} · {finding.anchors.join(' · ')}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </section>
-          <section className="grid gap-5 border-t border-line py-6 sm:grid-cols-2">
-            <div>
-              <h3 className="h3">{t(language, 'Date estimate', 'तारीख़ का अनुमान')}</h3>
-              <p className="mt-1 font-semibold">
-                {deadline
-                  ? `${t(language, 'Estimated date', 'अनुमानित तारीख़')}: ${formatDate(deadline.date, language)}`
-                  : t(language, 'Not safely calculated', 'सुरक्षित गणना नहीं हुई')}
-              </p>
-              <p className="help mt-1">
-                {t(
-                  language,
-                  'CMVR Rule 167 · G.S.R. 48(E) · state procedure must be verified.',
-                  'CMVR नियम 167 · G.S.R. 48(E) · राज्य की प्रक्रिया जाँचना ज़रूरी।',
-                )}
-              </p>
-            </div>
-            <div>
-              <h3 className="h3">{t(language, 'Processing record', 'प्रसंस्करण विवरण')}</h3>
-              <p className="help mt-1">
-                {t(
-                  language,
-                  'Original uploads excluded from this packet. No official submission performed. Findings generated from user-confirmed facts and deterministic comparison rules.',
-                  'मूल अपलोड इस पैकेट में शामिल नहीं। कोई आधिकारिक आवेदन नहीं किया गया। निष्कर्ष उपयोगकर्ता द्वारा पुष्ट तथ्यों और निश्चित तुलना नियमों से बने हैं।',
-                )}
-              </p>
-            </div>
-          </section>
-          <footer className="help border-t border-line pt-5 text-ink-3">
-            {t(
-              language,
-              'This summary reports observable conflicts in supplied records. It does not determine legality, guilt, fraud, cloning, or the likely outcome of any grievance.',
-              'यह सारांश दिए गए रिकॉर्ड में दिखने वाले अंतर बताता है। यह वैधता, दोष, धोखाधड़ी, क्लोनिंग या किसी शिकायत के संभावित नतीजे का निर्धारण नहीं करता।',
-            )}
-          </footer>
-        </article>
-
-        <aside className="space-y-3 lg:sticky lg:top-[132px] lg:self-start">
-          <div className="card-dark p-5">
-            <h3 className="h3">{t(language, 'Check before sharing', 'साझा करने से पहले जाँचें')}</h3>
-            <p className="mt-2 text-sm text-white/85" role="status">
-              {packetMode === 'official'
+        <div className="primary-pane">
+          <PacketPreview packet={packet} onReview={onReview} />
+          <div className="mt-4">
+            <TransferNotice language={language} state={transmissionState} />
+          </div>
+        </div>
+        <div className="export-actions">
+          <section className="download-area">
+            <h2 className="h2">{t(language, 'Save a copy', 'कॉपी सहेजें')}</h2>
+            <p className={masked ? 'body-copy' : 'callout callout-warn'} role="status">
+              {masked
                 ? t(
                     language,
-                    'Full identifiers are visible. The manifest includes original filenames and available file hashes. Keep it private.',
-                    'पूरे पहचान नंबर दिखते हैं। मैनिफ़ेस्ट में फ़ाइलों के असली नाम और उपलब्ध हैश होंगे। इसे निजी रखें।',
+                    'Only parts of the IDs are visible. Case dates, original filenames and file hashes are hidden. The details may still identify you.',
+                    'नंबरों के कुछ हिस्से ही दिखेंगे। मामले की तारीख़ें, मूल फ़ाइलों के नाम और हैश छिपे हैं। फिर भी पहचान संभव है।',
                   )
                 : t(
                     language,
-                    'Identifiers are masked. Original filenames and file hashes are excluded.',
-                    'पहचान नंबर छिपे हैं। असली फ़ाइल नाम और हैश शामिल नहीं हैं।',
+                    'Includes complete IDs and confirmed source details. The manifest can also include filenames and file hashes. Share only with a trusted recipient.',
+                    'सभी नंबर और पुष्ट स्रोत विवरण शामिल हैं। सूची में फ़ाइल के नाम और हैश भी हो सकते हैं। केवल भरोसेमंद व्यक्ति या विभाग को दें।',
                   )}
             </p>
-            <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-[var(--radius-sm)] border border-white/15 bg-white/5 p-3">
+            <label className="check-row">
               <input
-                id="packet-approval"
+                ref={approval}
                 type="checkbox"
+                id="packet-approval"
                 checked={attested}
                 onChange={(event) => setAttested(event.target.checked)}
-                className="mt-1 h-5 w-5 shrink-0 accent-accent"
               />
-              <span className="text-sm leading-relaxed text-white/85">
-                {t(
-                  language,
-                  'I checked the displayed facts against the source records and understand this is not an official or legal conclusion.',
-                  'मैंने दिखाए गए तथ्य स्रोत रिकॉर्ड से मिला लिए हैं और समझता/समझती हूँ कि यह कोई आधिकारिक या क़ानूनी निष्कर्ष नहीं है।',
-                )}
-              </span>
+              <strong>
+                {masked
+                  ? t(
+                      language,
+                      'I checked the summary and approve this masked copy.',
+                      'मैंने सार जाँच लिया है और छिपे नंबर वाली कॉपी मंज़ूर है।',
+                    )
+                  : t(
+                      language,
+                      'I checked the summary and approve including the full details.',
+                      'मैंने सार जाँच लिया है और पूरा विवरण शामिल करना मंज़ूर है।',
+                    )}
+              </strong>
             </label>
             <button
-              onClick={onDownload}
+              className="btn primary"
               disabled={!attested || exporting}
-              className="btn btn-inverse btn-block btn-lg mt-4"
+              aria-busy={exporting}
+              onClick={onDownload}
             >
+              <Icon name="download" size={19} />
               {exporting
-                ? t(language, 'Building PDF…', 'PDF बन रही है…')
+                ? t(language, 'Creating PDF…', 'PDF बन रही है…')
                 : t(language, 'Download evidence PDF', 'साक्ष्य PDF डाउनलोड करें')}
             </button>
-            <button
-              onClick={onManifest}
-              disabled={!attested}
-              className="btn btn-outline-inverse btn-block mt-2"
-            >
-              {t(language, 'Download manifest.json', 'manifest.json डाउनलोड करें')}
-            </button>
-            <button
-              onClick={copyBrief}
-              disabled={!attested}
-              aria-live="polite"
-              className="btn btn-outline-inverse btn-block mt-2"
-            >
-              {copiedBrief
-                ? t(language, 'Brief copied ✓', 'सार कॉपी हुआ ✓')
-                : packetMode === 'redacted'
-                  ? t(language, 'Copy masked brief', 'छिपे नंबरों वाला सार कॉपी करें')
-                  : t(language, 'Copy full brief', 'पूरा सार कॉपी करें')}
-            </button>
-            {manualCopy && (
-              <label className="mt-3 block text-sm">
+            <div className="other-formats">
+              <button className="text-button" disabled={!attested} onClick={onManifest}>
+                <Icon name="file" size={17} />
+                {t(language, 'Download manifest.json', 'manifest.json डाउनलोड करें')}
+              </button>
+              <CopyAction
+                language={language}
+                text={brief}
+                className="text-button"
+                disabled={!attested}
+                label={
+                  masked
+                    ? t(language, 'Copy masked brief', 'छिपे नंबर वाला सार कॉपी करें')
+                    : t(language, 'Copy full brief', 'पूरा सार कॉपी करें')
+                }
+                fallbackLabel={t(language, 'Evidence brief to copy', 'कॉपी करने के लिए साक्ष्य का सार')}
+              />
+            </div>
+            {exportError && (
+              <p className="field-error" role="alert">
+                {exportError}
+              </p>
+            )}
+            <p className="help">
+              {t(
+                language,
+                'The JSON file lists sources and checks. No download contains the original files.',
+                'JSON फ़ाइल में स्रोत और जाँच की सूची है। किसी भी डाउनलोड में मूल फ़ाइलें शामिल नहीं हैं।',
+              )}
+            </p>
+          </section>
+          <section className="portal">
+            <h2 className="h2">{t(language, 'A note for the grievance form', 'शिकायत फ़ॉर्म का मसौदा')}</h2>
+            <p className="body-copy">
+              {t(
+                language,
+                'The national form allows 500 characters and JPG, JPEG or PNG images. Keep your summary PDF for reference. Follow the form’s directions for Delhi or NextGen.',
+                'राष्ट्रीय फ़ॉर्म पर 500 अक्षर और JPG, JPEG या PNG चित्र मान्य हैं। सार की PDF अपने पास रखें। दिल्ली या NextGen के लिए फ़ॉर्म के निर्देश देखें।',
+              )}
+            </p>
+            <div className="route-links">
+              <a href={GRIEVANCE_URL} target="_blank" rel="noreferrer">
+                {t(language, 'Check the official form', 'आधिकारिक फ़ॉर्म देखें')}{' '}
+                <Icon name="external" size={17} />
+              </a>
+              <button className="text-button" onClick={onMask}>
+                <Icon name="mask" size={17} />
+                {t(language, 'Mask a photo or PDF page', 'फ़ोटो या PDF पेज की जानकारी ढकें')}
+              </button>
+            </div>
+            {attested ? (
+              <PortalNote key={packetMode} packet={packet} />
+            ) : (
+              <p className="help">
                 {t(
                   language,
-                  'Clipboard unavailable. Select and copy the text below.',
-                  'क्लिपबोर्ड उपलब्ध नहीं है। नीचे का सार चुनकर कॉपी करें।',
+                  'Approve this summary to edit and copy a draft.',
+                  'मसौदा बदलने और कॉपी करने के लिए ऊपर सार मंज़ूर करें।',
                 )}
-                <textarea
-                  className="field mt-2"
-                  rows={6}
-                  readOnly
-                  value={manualCopy}
-                  onFocus={(event) => event.target.select()}
-                />
-              </label>
+              </p>
             )}
-            <p className="mt-3 text-xs leading-relaxed text-white/80">
-              {t(
-                language,
-                'The PDF and brief use the selected language. The manifest has both English and Hindi text.',
-                'PDF और सार चुनी हुई भाषा में हैं। मैनिफ़ेस्ट में अंग्रेज़ी और हिंदी दोनों का पाठ है।',
-              )}
-            </p>
-            {exportError && (
-              <Callout tone="bad" role="alert" className="mt-3 text-sm">
-                {exportError}
-              </Callout>
-            )}
-          </div>
-          <div className="card-flat p-5">
-            <h3 className="h3">
-              {t(language, 'Continue on the official service', 'आधिकारिक सेवा पर आगे बढ़ें')}
-            </h3>
-            <p className="help mt-1">
-              {t(
-                language,
-                'Open the portal yourself. No files or login details are transferred to it.',
-                'चालान जाँच कोई फ़ाइल या गोपनीय जानकारी नहीं भेजता। आधिकारिक पोर्टल अलग से खोलें और उसके मौजूदा निर्देश पढ़ें।',
-              )}
-            </p>
-            <a
-              href={OFFICIAL_ECHALLAN_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-secondary btn-block mt-3"
-            >
-              {t(language, 'Open the official eChallan portal ↗', 'आधिकारिक ई-चालान पोर्टल खोलें ↗')}
-            </a>
-          </div>
-          <button onClick={onReview} className="btn btn-ghost btn-block">
-            {t(language, '← Back to evidence review', '← साक्ष्य जाँच पर लौटें')}
-          </button>
-        </aside>
-      </div>
-
-      <div className="mt-10">
-        <NextSteps language={language} outcome={assessment.outcome} deadline={deadline} />
+          </section>
+          <NextSteps
+            language={language}
+            issueDate={caseFile.issueDate}
+            outcome={assessment.outcome}
+            onPayment={onPayment}
+          />
+        </div>
       </div>
     </div>
   );

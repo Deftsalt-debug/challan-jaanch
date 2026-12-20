@@ -71,10 +71,13 @@ test('Back, edit and Forward cannot restore stale export approval', async ({ app
   await app.locator('#packet-approval').check();
   await app.goBack();
   await app.goBack();
-  await app.locator('#fact-recordPlate').fill('ZZ00CJ0999');
+  const edited = app.locator('#fact-recordPlate');
+  await edited.fill('ZZ00CJ0999');
+  await expect(edited).toHaveValue('ZZ00CJ0999');
+  await expect(edited).toBeFocused();
   await app.goForward();
   await app.goForward();
-  await expect(app.getByRole('heading', { level: 1 })).toHaveText('Check each value.');
+  await expect(app.getByRole('heading', { level: 1 })).toHaveText('Check each value');
   await expect(button(app, /Download manifest|Run the comparison/)).toHaveCount(0);
   await expect(app.locator('#fact-recordPlate')).toHaveValue('ZZ00CJ0999');
   await expect(app.locator('#fact-recordPlate')).toBeVisible();
@@ -125,4 +128,55 @@ test('ambiguous evidence cannot be exported and a separate duplicate case can', 
   expect(data.claims).toHaveLength(1);
   expect(data.claims[0].findingRule).toBe('EXACT_DUPLICATE_EVENT');
   expect(data.claims[0].evidenceAnchorIds).toHaveLength(6);
+});
+
+test('different capture IDs explain why a repeat is unconfirmed and an edit can resolve it', async ({
+  app,
+}) => {
+  await button(app, /One capture appears twice/).click();
+  const field = app.locator('#fact-captureB');
+  const original = await app.locator('#fact-captureA').inputValue();
+  await field.fill('SAMPLE-OTHER-823');
+  await confirmFields(app, 6);
+  await expect(app.getByRole('heading', { level: 1 })).toHaveText('The capture IDs differ.');
+  await expect(app.locator('.result-status')).toContainText('Repeated capture not established');
+  await expect(button(app, /Build the packet/)).toHaveCount(0);
+  await button(app, /Switch to Hindi/).click();
+  await expect(app.getByRole('heading', { level: 1 })).toHaveText('दोनों कैप्चर आईडी अलग हैं।');
+  await expect(app.locator('.result-status')).toContainText('एक ही कैप्चर की पुष्टि नहीं हुई');
+  await button(app, /भरे हुए विवरण जाँचें/).click();
+  await expect(field).toHaveValue('SAMPLE-OTHER-823');
+  await field.fill(original);
+  await button(app, /Switch to English/).click();
+  await expect(app.locator('article.fact .confirmed')).toHaveCount(5);
+  await confirmFields(app, 1);
+  await expect(app.locator('.result-status')).toContainText('Matching capture details');
+  await expect(app.locator('.routes')).toContainText('Describe what the records show');
+  await button(app, /Build the packet/).click();
+  await button(app, /Switch to Hindi/).click();
+  await expect(app.locator('.routes')).toContainText('रिकॉर्ड में जो दिखता है');
+  await expect(app.locator('.routes')).not.toContainText('मिला अंतर');
+  await expect(app.locator('#packet-approval')).not.toBeChecked();
+});
+
+test('an explicit source link focuses its field without taking focus back from a later edit', async ({
+  app,
+}) => {
+  await app.setViewportSize({ width: 390, height: 810 });
+  await button(app, /Try the demo/).click();
+  await confirmFields(app);
+  const sources = app.locator('.source-links').first();
+  await sources.locator('summary').click();
+  await sources.getByRole('button', { name: 'Plate visible in photograph' }).click();
+  const photo = app.locator('#fact-photoPlate');
+  await expect(photo).toBeFocused();
+  await expect(photo).toBeInViewport({ ratio: 1 });
+  const record = app.locator('#fact-recordPlate');
+  await record.fill('ZZ00CJ0073');
+  await expect(record).toBeFocused();
+  await expect(record).toHaveValue('ZZ00CJ0073');
+  await expect(app.locator('.compare-bar')).toContainText('4/5');
+  await app.goBack();
+  await expect(button(app, /Build the packet/)).toHaveCount(0);
+  await expect(app.locator('#fact-recordPlate')).toHaveValue('ZZ00CJ0073');
 });

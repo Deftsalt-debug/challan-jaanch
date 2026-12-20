@@ -1,0 +1,395 @@
+/* Message and payment checks use the same reading order on phones and wide screens. */
+.assist-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.assist-title .text-button {
+  gap: 0.3rem;
+}
+.assist-layout,
+.assist-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.assist-layout {
+  row-gap: 1.55rem;
+}
+.assist-fields {
+  gap: 1.25rem;
+}
+.assist-fields > *,
+.assist-tool fieldset,
+.assist-answer,
+.assist-tool .copy-action {
+  min-width: 0;
+  min-inline-size: 0;
+}
+.assist-tool :is(.select, textarea, .btn, .text-button, a) {
+  max-width: 100%;
+}
+.assist-fields .field-label .help {
+  margin-left: 0.25rem;
+  font-weight: 450;
+}
+.assist-fields textarea {
+  margin-top: 0.65rem;
+  line-height: 1.53;
+}
+.assist-fields textarea::placeholder {
+  opacity: 1;
+  color: var(--muted);
+}
+.assist-snapshot {
+  display: none;
+}
+@media (width < 53rem) {
+  .assist-snapshot {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 0.55rem;
+    margin-top: 0.65rem;
+    padding: 0.7rem 0.9rem;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: var(--radius);
+    text-align: left;
+    font-size: 0.97rem;
+    font-weight: 680;
+  }
+  .assist-snapshot > :last-child {
+    margin-left: auto;
+  }
+  .assist-snapshot[data-level='danger'] {
+    color: var(--bad);
+    background: var(--bad-soft);
+  }
+  .assist-snapshot[data-level='suspicious'] {
+    color: var(--warn);
+    background: var(--warn-soft);
+  }
+}
+.assist-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.assist-caption > span:last-child {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.assist-warning {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.65rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 1.25rem;
+  color: var(--ink-2);
+}
+.assist-warning > svg {
+  color: var(--bad);
+  margin-top: 0.14rem;
+}
+.assist-warning .text-button {
+  margin-top: 0.2rem;
+}
+.assist-examples {
+  margin-top: 0.2rem;
+}
+.assist-examples summary {
+  color: var(--accent);
+  min-height: 2.75rem;
+  padding-block: 0.4rem;
+}
+.assist-samples {
+  margin-top: 0.5rem;
+}
+.assist-samples button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 0.6rem;
+  border-top: 1px solid var(--rule);
+  padding: 0.6rem 0.3rem;
+  width: 100%;
+  color: var(--ink-2);
+}
+.assist-samples button:not(:disabled):hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.assist-events legend {
+  font-weight: 700;
+  padding: 0;
+}
+.assist-events > p {
+  margin-block: 0.35rem 0.75rem;
+}
+.assist-events > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+}
+.assist-events .check-row {
+  padding: 0.7rem 0.8rem;
+  gap: 0.7rem;
+  align-items: center;
+  font-size: 0.96rem;
+  line-height: 1.4;
+  border: 1px solid var(--rule);
+  border-radius: 0.55rem;
+  transition:
+    background-color 0.16s,
+    border-color 0.16s;
+}
+.assist-events .check-row input {
+  margin-top: 0;
+}
+.assist-events .check-row:has(:checked) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.assist-events .check-row:has(:focus-visible) {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+.assist-events .check-row input:focus-visible {
+  outline: 0;
+}
+.assist-jump .btn {
+  width: 100%;
+}
+.assist-answer {
+  scroll-margin-top: 1rem;
+}
+.assist-answer:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 0.4rem;
+  border-radius: var(--radius);
+}
+.assist-banner {
+  padding: clamp(1rem, 2.3vw, 1.5rem);
+  border-radius: 0.85rem;
+  background: var(--accent-soft);
+}
+.assist-kind {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  color: var(--accent);
+  font-size: 0.95rem;
+}
+.assist-kind svg {
+  flex-shrink: 0;
+}
+.assist-banner .h2 {
+  margin-top: 0.55rem;
+}
+.assist-banner .h2 + p {
+  margin-top: 0.55rem;
+}
+.assist-banner .help {
+  color: var(--ink-2);
+}
+.assist-banner[data-level='suspicious'] {
+  background: var(--warn-soft);
+}
+.assist-banner[data-level='suspicious'] .assist-kind {
+  color: var(--warn);
+}
+.assist-banner[data-level='danger'] {
+  background: var(--bad-soft);
+}
+.assist-banner[data-level='danger'] .assist-kind {
+  color: var(--bad);
+}
+.assist-urgent {
+  color: var(--bad);
+  font-weight: 640;
+}
+.assist-phone {
+  margin-top: 1rem;
+}
+.assist-steps,
+.assist-records {
+  margin-block: 1.3rem;
+  padding-left: 1.42rem;
+  color: var(--ink-2);
+}
+.assist-steps {
+  list-style: decimal;
+}
+.assist-records {
+  margin-top: 0;
+  list-style: disc;
+}
+.assist-steps li,
+.assist-records li {
+  padding-left: 0.4rem;
+}
+.assist-steps li::marker,
+.assist-records li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+.assist-steps li + li {
+  margin-top: 1rem;
+}
+.assist-records li + li {
+  margin-top: 0.6rem;
+}
+.assist-controls,
+.assist-report {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.assist-controls {
+  margin-block: 1.35rem 1.6rem;
+}
+.assist-tool .copy-action:has(textarea) {
+  flex-basis: 100%;
+}
+.assist-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 0.1rem 1rem;
+}
+.assist-sources > a,
+.assist-source {
+  padding-block: 0.45rem;
+  font-size: 0.92rem;
+}
+.assist-source {
+  margin-top: 1rem;
+}
+.assist-links {
+  margin-top: 0.8rem;
+}
+.assist-links a {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding-block: 0.86rem;
+  border-bottom: 1px solid var(--rule);
+  text-decoration: none;
+}
+.assist-links a small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.89rem;
+  font-weight: 450;
+  margin-bottom: 0.14rem;
+}
+.assist-links a > svg {
+  flex: none;
+}
+.assist-hosts,
+.assist-signals {
+  margin-top: 1.7rem;
+}
+.assist-hosts .h3 + p {
+  margin-top: 0.35rem;
+}
+.assist-hosts li {
+  padding-block: 0.85rem;
+  border-bottom: 1px solid var(--rule);
+}
+.assist-hosts code {
+  display: block;
+  font-size: 0.98rem;
+  font-weight: 680;
+  overflow-wrap: anywhere;
+}
+.assist-hosts .body-copy {
+  margin-top: 0.35rem;
+}
+.assist-signals .h3 {
+  margin-bottom: 0.85rem;
+}
+.assist-signals .chip {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+.assist-report {
+  margin-top: 0.55rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+.assist-report .help {
+  flex: 1 0 100%;
+}
+@media (hover: hover) {
+  .assist-events .check-row:hover {
+    border-color: var(--accent);
+  }
+}
+@media (min-width: 36rem) {
+  .assist-events > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 53rem) {
+  .assist-layout {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
+    column-gap: clamp(1.8rem, 4vw, 3.75rem);
+  }
+  .assist-answer {
+    border-left: 1px solid var(--rule);
+    padding-left: clamp(1.8rem, 4vw, 3.75rem);
+  }
+  .assist-jump .btn {
+    width: auto;
+  }
+  .assist-jump svg {
+    transform: rotate(-90deg);
+  }
+}
+@media (max-width: 35.99rem) {
+  .assist-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+  .assist-title .text-button {
+    order: -1;
+    margin-top: -0.8rem;
+  }
+  .assist-controls,
+  .assist-report {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .assist-controls .btn,
+  .assist-report .btn,
+  .assist-phone {
+    width: 100%;
+  }
+  .assist-report .help,
+  .assist-tool .copy-action:has(textarea) {
+    flex-basis: auto;
+  }
+}
+@media (forced-colors: active) {
+  .assist-banner {
+    border: 1px solid CanvasText;
+  }
+  .assist-events .check-row:has(:checked) {
+    border-color: Highlight;
+  }
+  .assist-events .check-row:has(:focus-visible) {
+    outline-color: Highlight;
+  }
+}

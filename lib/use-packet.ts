@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { buildBrief, buildManifest, packetFor, type EvidenceSources, type PacketMode } from './packet';
+import { buildManifest, packetFor, type EvidenceSources, type PacketMode } from './packet';
 import type { Review } from './workflow';
 import { t, type Language } from './i18n';
 
@@ -28,11 +28,12 @@ export function usePacket(source: Source) {
   const [attested, setApproval] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setError] = useState('');
-  const [copiedBrief, setCopied] = useState(false);
-  const [manualCopy, setManualCopy] = useState('');
   const generation = useRef(0);
   const request = { ...source, packetMode, attested };
-  const stem = `challan-jaanch-${caseFile.id.toLowerCase()}-${packetMode}`;
+  const stem =
+    packetMode === 'redacted'
+      ? 'challan-jaanch-redacted'
+      : `challan-jaanch-${caseFile.id.toLowerCase()}-official`;
 
   useEffect(
     () => () => {
@@ -40,19 +41,11 @@ export function usePacket(source: Source) {
     },
     [],
   );
-  useEffect(() => {
-    if (!copiedBrief) return;
-    const timer = window.setTimeout(() => setCopied(false), 2200);
-    return () => window.clearTimeout(timer);
-  }, [copiedBrief]);
-
   const setAttested = (allowed: boolean) => {
     generation.current++;
     setApproval(allowed);
     setExporting(false);
     setError('');
-    setCopied(false);
-    setManualCopy('');
   };
   const setPacketMode = (mode: PacketMode) => {
     if (mode === packetMode) return;
@@ -98,22 +91,6 @@ export function usePacket(source: Source) {
       failed();
     }
   };
-  const copyBrief = async () => {
-    if (!attested) return;
-    const current = generation.current;
-    setManualCopy('');
-    setError('');
-    let text = '';
-    try {
-      text = buildBrief(packetFor(request));
-      await navigator.clipboard.writeText(text);
-      if (current === generation.current) setCopied(true);
-    } catch {
-      if (current !== generation.current) return;
-      if (text) setManualCopy(text);
-      else failed();
-    }
-  };
   return {
     packetMode,
     setPacketMode,
@@ -123,8 +100,5 @@ export function usePacket(source: Source) {
     exportError,
     onDownload,
     onManifest,
-    copyBrief,
-    copiedBrief,
-    manualCopy,
   };
 }

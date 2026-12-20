@@ -1,0 +1,212 @@
+.mask-picker,
+.mask-numbers {
+  display: grid;
+  gap: 1rem;
+}
+.mask-drop {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  padding: clamp(1.5rem, 5vw, 3rem) 1rem;
+  background: var(--wash);
+  border: 2px dashed var(--control);
+  border-radius: 0.75rem;
+  text-align: center;
+  transition:
+    background-color 0.16s,
+    border-color 0.16s;
+}
+.mask-drop[data-dragging='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.mask-drop > svg {
+  color: var(--accent);
+}
+.mask-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.mask-privacy svg {
+  flex: none;
+  margin-top: 0.125rem;
+}
+.mask-picker .field-error,
+.mask-numbers .field-error {
+  margin: 0;
+}
+
+.mask-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+  padding-block: 0.25rem;
+}
+.mask-toolbar .help {
+  margin-inline-end: auto;
+  font-variant-numeric: tabular-nums;
+}
+.mask-navigation {
+  margin-bottom: 0.5rem;
+}
+.mask-stage {
+  padding: 0.5rem;
+  background: var(--strong-wash);
+  border-radius: 0.75rem;
+}
+.mask-viewport[data-zoomed='true'] {
+  overflow: auto;
+  max-height: 46svh;
+}
+.mask-viewport[data-zoomed='true'] .mask-region {
+  width: 300%;
+}
+.mask-region {
+  position: relative;
+  margin-inline: auto;
+  width: 100%;
+  outline: 1px solid var(--rule);
+}
+.mask-region canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.mask-region canvas[data-editable='true'] {
+  cursor: crosshair;
+}
+.mask-viewport[data-zoomed='false'] canvas[data-editable='true'] {
+  touch-action: pinch-zoom;
+}
+.mask-corner,
+.mask-preview {
+  position: absolute;
+  pointer-events: none;
+  forced-color-adjust: none;
+}
+.mask-corner {
+  z-index: 1;
+  width: 1rem;
+  height: 1rem;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--mark);
+  border: 2px solid #102342;
+  outline: 2px solid white;
+}
+.mask-preview {
+  outline: 2px dashed var(--mark);
+  box-shadow: 0 0 0 2px #102342;
+  background: #10234233;
+}
+.mask-numbers {
+  gap: 0.75rem;
+  margin-block: 0.25rem 1rem;
+  padding: 1rem;
+  background: var(--wash);
+  border-radius: 0.75rem;
+}
+.mask-values {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.mask-values label {
+  display: grid;
+  gap: 0.25rem;
+  align-content: end;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.mask-values .field {
+  font-weight: 400;
+}
+.mask-numbers .btn {
+  justify-self: start;
+}
+.mask-footer {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 1rem;
+}
+.mask-footer .help {
+  flex: 1;
+}
+.mask-sources {
+  display: grid;
+  gap: 0.25rem;
+}
+.mask-sources button {
+  text-align: left;
+  justify-content: start;
+  border-bottom: 1px solid var(--rule);
+}
+.mask-sources button span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.mask-sources button bdi {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 450;
+}
+.mask-transfer {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+}
+.mask-transfer .help {
+  flex: 1 1 17rem;
+}
+.mask-transfer .btn {
+  flex: 1 1 13rem;
+}
+
+@media (max-width: 38rem) {
+  .mask-toolbar {
+    gap: 0 0.75rem;
+  }
+  .mask-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+  .mask-actions .help {
+    grid-column: 1/-1;
+  }
+  .mask-actions .text-button {
+    text-align: center;
+  }
+  .mask-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .mask-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mask-numbers .btn {
+    justify-self: stretch;
+  }
+}
+@media (max-width: 29rem) {
+  .mask-actions .text-button {
+    font-size: 0.9rem;
+  }
+  .mask-actions .text-button svg {
+    display: none;
+  }
+}
+@media (max-width: 24rem) {
+  .mask-toolbar .help {
+    width: 100%;
+  }
+}
