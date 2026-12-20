@@ -29,6 +29,8 @@ For a production-style local run, use `npm run build` followed by `npm start`. T
 | Hide personal details | Cover areas of a photo or one PDF page. Download a fresh PNG and inspect it. A separate action is required to replace a selected reference with the copy. Keep the originals. |
 | Build the packet | Review a supported finding, approve the chosen version, then save an evidence PDF, a JSON manifest or a text brief. Adapt the short note for the grievance form. Nothing is filed. |
 
+**If your connection drops**, keep the tab open. Once the records screen has loaded, manual entry, comparison, the brief and the JSON manifest can work without another screen download. A tool you have not opened yet, including the PDF library, may still need a connection. Try again after reconnecting. Some browsers need a reload after an interrupted download. Reloading clears the case.
+
 Check the notice and [issuing service](https://echallan.parivahan.gov.in/index/check-challan-status) independently. The app cannot decide validity, identify a vehicle owner, file an objection, take payment or confirm a legal deadline. [Sources and limits](docs/SOURCES.md) explains which rules come from public instructions and which are design choices.
 
 ## Privacy and file handling

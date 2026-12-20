@@ -4,7 +4,11 @@
 
 React renders the English and Hindi screens from [the page coordinator](../app/page.tsx). Vinext builds the Next.js App Router tree with Vite. The Cloudflare plugin produces the Worker entry and the Sites plugin carries the project's hosting metadata. [Next configuration](../next.config.ts) sets response headers and the icon redirect. [Vite configuration](../vite.config.ts) connects the build to the Worker and the Site. Local preview runs the built server and assets together.
 
-The header and first screen load immediately. React lazy imports defer review, payment, message guidance, the date tool, document viewing, the image editor and packet creation. PDF.js is the reader and jsPDF is the writer. Both load on demand. The app does not need a database, object storage, third-party font requests or a notification service.
+The header and first screen load immediately. The first comparison downloads [the manual flow](../components/comparison.ts) as a group. A driver with the records screen open can lose connectivity and still enter values, review a finding, copy its brief and create JSON. Grouping these steps increases the cost of opening the first record screen. It avoids interrupting an active review to fetch another screen.
+
+[The loading component](../components/deferred.tsx) shares only imported code. Pending work, failure and retry state belong to one view. A closed view ignores a late completion. A retry returns keyboard focus to the main region or stays inside its dialog. If the browser already reports that it is offline, cold imports wait for the user to reconnect and retry. An interrupted module request may still require a page reload in some browsers. The app warns that reloading clears the case. It never reloads automatically.
+
+Message checks, payment help and optional tools load separately. PDF.js and jsPDF are requested when displaying or preparing a file. A cold PDF download needs network access for the library. The text and JSON alternatives remain available. This is a tab-local session with no persistent offline cache, database, object storage, third-party font requests or notification service. [Recovery tests](../tests/browser/recovery.spec.ts) exercise cancellation, retries, keyboard focus and large text. [Evidence tests](../tests/browser/evidence.spec.ts) exercise the disconnected manual flow.
 
 ## Case lifetime
 

@@ -3,8 +3,10 @@
 @import './workspace.css';
 @import './outcomes.css';
 @import './tools.css';
-@source '../app';
-@source '../components';
+/* The exported project may be inside an ignored directory. Declare the small
+   set of utilities directly so the build works with or without a Git root. */
+@source inline("mt-{1..6} mb-{2..4} flex grid flex-col flex-wrap sm:flex-row gap-2 gap-3");
+@source inline("min-h-screen w-full max-w-xl place-items-center p-6 px-4 py-8 bg-bg text-ink antialiased sr-only");
 
 :root {
   color-scheme: light dark;
@@ -507,18 +509,6 @@ html:has(dialog[open]) {
   border-radius: 1rem;
   box-shadow: var(--elevate);
   overscroll-behavior: contain;
-}
-.tool-wait {
-  position: fixed;
-  bottom: 1.5rem;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.8rem 1.2rem;
-  border-radius: 0.75rem;
-  color: var(--on-accent);
-  background: var(--accent);
-  font-weight: 650;
-  z-index: 5;
 }
 .modal::backdrop {
   background: #06142f84;

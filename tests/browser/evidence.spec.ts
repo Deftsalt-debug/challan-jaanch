@@ -318,3 +318,39 @@ test('two-notice controls identify the original, keep invalid pasted values sepa
   await expect(amount).not.toHaveAccessibleDescription(/middle dot/);
   await fits(app);
 });
+
+test('manual records can reach a masked download without another screen request after disconnection', async ({
+  app,
+}) => {
+  await button(app, /Check my challan/).click();
+  await expect(button(app, /Enter fields myself/)).toBeVisible();
+  const gap = await app
+    .locator('.primary-pane .actions')
+    .first()
+    .evaluate((node) => parseFloat(getComputedStyle(node).marginTop));
+  expect(gap).toBeGreaterThanOrEqual(16);
+  const unexpected: string[] = [];
+  await app.route(/^https?:/, (route) => {
+    if (['script', 'xhr', 'fetch'].includes(route.request().resourceType()))
+      unexpected.push(route.request().resourceType());
+    return route.abort('internetdisconnected');
+  });
+  await app.evaluate(() => Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }));
+  await button(app, /Enter fields myself/).click();
+  await reviewFive(app);
+  await button(app, /Build the packet/).click();
+  await app.locator('#packet-approval').check();
+  const manifest = JSON.parse((await download(app, /Download manifest/)).toString());
+  expect(manifest).toMatchObject({
+    synthetic: false,
+    mode: 'redacted_share',
+    privacy: { upstreamTransmission: 'none' },
+  });
+  expect(manifest.claims).toHaveLength(2);
+  expect(unexpected).toEqual([]);
+  await button(app, /Download evidence PDF/).click();
+  await expect(app.getByText(/Could not create this file/)).toBeVisible();
+  await button(app, /Copy masked brief/).click();
+  await expect(app.locator('textarea[readonly]')).toHaveValue(/F-REG-01/);
+  await expect(app.locator('#packet-approval')).toBeChecked();
+});

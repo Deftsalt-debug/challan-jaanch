@@ -8,6 +8,8 @@ The previous interface packed instructions and nested panels around a useful com
 
 The baseline review identified **P0 3 · P1 4 · P2 1**. All eight were addressed in the checked views. The final static scan flagged two visual patterns for human inspection. The borders group real choices, separate the exported document or identify active controls. The live page does not use a repeated grid of decorative cards. Retain the boundary and focus cues.
 
+For the last release pass, I increased the root text size to 150% and 200% in both languages. The first pass exposed a 211 px progress overflow at 320 px and clipped sample registrations at some wider widths. Container queries now adapt the labels and input layout to the available line length. The repeat run passed 320 enlarged-text samples. Separately, source-only builds exposed missing utilities in directories outside a Git checkout. The explicit utility list in [the stylesheet](../app/globals.css) keeps the rendered spacing consistent.
+
 ## Keep
 
 - One fictional registration across both illustrations and the worked example. The home image is decorative context for the example and has a translated description.
@@ -21,7 +23,7 @@ The baseline review identified **P0 3 · P1 4 · P2 1**. All eight were addresse
 | 1 | Q6 | P0 | Plate entry | Leaving an unreadable value blank prevented an honest answer. | Accept an explicit unclear choice and give the reader a practical next step. |
 | 2 | Q6 | P0 | Findings | “Ruled out” overstated what was compared. | State the comparison and list limits. A different capture ID has its own explanation. |
 | 3 | Q5 | P0 | Header, sources, theme | The 375 px home probe flagged nine small targets. Results had 18. | Enlarge targets, use named controls and expose a single active screen. The same probe returned zero in both views. |
-| 4 | L4 | P1 | Working screens | Repeating boxed instructions pushed the end of the result to 3,904 px. | Put the outcome and action first, move detail into disclosures and use simple rows. The result measured 2,779 px. |
+| 4 | L4 | P1 | Working screens | Repeating boxed instructions pushed the end of the result to 3,904 px. | Put the outcome and action first, move detail into disclosures and use simple rows. The result measured 2,787 px. |
 | 5 | L15 | P1 | Review | Repeated requirement tags displaced the evidence. | Keep the value, source clarity and confirmation together. Give repeated controls a field-specific description. |
 | 6 | L8 | P1 | Examples | Numbering implied a compulsory sequence. | Identify samples by their evidence and outcome. |
 | 7 | T3 | P1 | Sources | Internal keys and technical labels were visible. | Use translated labels. Reserve monospaced text for identifiers. |

@@ -1,6 +1,7 @@
 'use client';
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { deferred, onDemand } from '../components/deferred';
 import { ConfirmDialog } from '../components/Modal';
 import { Shell } from '../components/Shell';
 import { Home } from '../components/screens/Home';
@@ -21,31 +22,20 @@ import {
   type UploadedFiles,
 } from '../lib/uploads';
 
-const UploadScreen = lazy(() =>
-  import('../components/screens/Upload').then((m) => ({ default: m.UploadScreen })),
-);
-const ProcessingScreen = lazy(() =>
-  import('../components/screens/Upload').then((m) => ({ default: m.ProcessingScreen })),
-);
-const HowItWorksDrawer = lazy(() =>
-  import('../components/ProductGuide').then((m) => ({ default: m.HowItWorksDrawer })),
-);
-const OfficialLinks = lazy(() =>
-  import('../components/ProductGuide').then((m) => ({ default: m.OfficialLinks })),
-);
-const ReviewScreen = lazy(() =>
-  import('../components/screens/Review').then((m) => ({ default: m.ReviewScreen })),
-);
-const ResultScreen = lazy(() =>
-  import('../components/screens/Result').then((m) => ({ default: m.ResultScreen })),
-);
-const PacketScreen = lazy(() =>
-  import('../components/screens/Packet').then((m) => ({ default: m.PacketScreen })),
-);
-const ScamShield = lazy(() => import('../components/ScamShield').then((m) => ({ default: m.ScamShield })));
-const PaymentHelp = lazy(() => import('../components/PaymentHelp').then((m) => ({ default: m.PaymentHelp })));
-const DateTool = lazy(() => import('../components/DateTool').then((m) => ({ default: m.DateTool })));
-const PhotoMask = lazy(() => import('../components/PhotoMask').then((m) => ({ default: m.PhotoMask })));
+const loadComparison = onDemand(() => import('../components/comparison'));
+const loadGuide = onDemand(() => import('../components/ProductGuide'));
+
+const UploadScreen = deferred(() => loadComparison().then((m) => m.UploadScreen));
+const ProcessingScreen = deferred(() => loadComparison().then((m) => m.ProcessingScreen));
+const HowItWorksDrawer = deferred(() => loadGuide().then((m) => m.HowItWorksDrawer));
+const OfficialLinks = deferred(() => loadGuide().then((m) => m.OfficialLinks));
+const ReviewScreen = deferred(() => loadComparison().then((m) => m.ReviewScreen));
+const ResultScreen = deferred(() => loadComparison().then((m) => m.ResultScreen));
+const PacketScreen = deferred(() => loadComparison().then((m) => m.PacketScreen));
+const ScamShield = deferred(onDemand(() => import('../components/ScamShield').then((m) => m.ScamShield)));
+const PaymentHelp = deferred(onDemand(() => import('../components/PaymentHelp').then((m) => m.PaymentHelp)));
+const DateTool = deferred(onDemand(() => import('../components/DateTool').then((m) => m.DateTool)));
+const PhotoMask = deferred(onDemand(() => import('../components/PhotoMask').then((m) => m.PhotoMask)));
 
 type Tool = 'guide' | 'services' | 'date' | 'mask';
 type Pending = { kind: 'home' } | { kind: 'sample'; id: string } | { kind: 'change'; apply: () => void };
@@ -165,7 +155,7 @@ export default function HomePage() {
     setUploadError(null);
     go('processing');
     try {
-      const { prepareCase } = await import('../lib/case-preparation');
+      const { prepareCase } = await loadComparison();
       if (controller.signal.aborted) return;
       const prepared = await prepareCase({
         files,
@@ -234,139 +224,123 @@ export default function HomePage() {
         onHelp={() => openTool('guide')}
         onStep={navigate}
       >
-        <Suspense
-          fallback={
-            <p className="frame py-8" role="status">
-              {t(language, 'Opening tool…', 'टूल खुल रहा है…')}
-            </p>
-          }
-        >
-          {stage === 'home' && (
-            <Home
-              language={language}
-              onStartCase={startCase}
-              onUpload={() => navigate('upload')}
-              onDates={showDates}
-              onMask={showMask}
-              onPayment={showPayment}
-              onDelete={reset}
-              resume={hasWork ? () => navigate(hasDraft ? 'review' : 'upload') : undefined}
-            />
-          )}
-          {stage === 'scam' && <ScamShield language={language} onBack={back} />}
-          {stage === 'payment' && (
-            <PaymentHelp language={language} onBack={back} onScam={showScam} onMask={showMask} />
-          )}
-          {stage === 'upload' && (
-            <UploadScreen
-              language={language}
-              files={files}
-              setFile={setFile}
-              error={uploadError ? pick(language, uploadError) : ''}
-              aiConsent={aiConsent}
-              hasDraft={hasDraft}
-              transmission={transmission}
-              onMask={showMask}
-              setAiConsent={setAiConsent}
-              manualKind={manualKind}
-              setManualKind={chooseKind}
-              onAnalyse={() => startPreparation('ai')}
-              onManual={() => startPreparation('local')}
-              onStartCase={startCase}
-            />
-          )}
-          {stage === 'processing' && (
-            <ProcessingScreen mode={processingMode} language={language} onCancel={back} />
-          )}
-          {stage === 'review' && review && (
-            <ReviewScreen
-              {...review}
-              language={language}
-              selectedKey={selectedKey}
-              transmission={transmission}
-              notice={notice ? pick(language, notice) : ''}
-              files={files}
-              onChange={(key, value) => edit({ kind: 'value', key, value })}
-              onClarity={(key, clear) => edit({ kind: 'clarity', key, clear })}
-              onConfirm={(key) => edit({ kind: 'confirm', key })}
-              onDetail={(key, value) => edit({ kind: 'detail', key, value })}
-              onCompare={() => navigate('result')}
-            />
-          )}
-          {stage === 'result' && review && assessment && (
-            <ResultScreen
-              caseFile={review.caseFile}
-              language={language}
-              assessment={assessment}
-              onPacket={() => navigate('packet')}
-              onDates={showDates}
-              onPayment={showPayment}
-              onReview={inspect}
-              onStartCase={startCase}
-            />
-          )}
-          {stage === 'packet' && review && assessment && (
-            <PacketScreen
-              key={language}
-              {...review}
-              files={files}
-              fileHashes={fileHashes}
-              transmissionState={transmission}
-              onMask={showMask}
-              onPayment={showPayment}
-              language={language}
-              assessment={assessment}
-              onReview={inspect}
-            />
-          )}
-        </Suspense>
+        {stage === 'home' && (
+          <Home
+            language={language}
+            onStartCase={startCase}
+            onUpload={() => navigate('upload')}
+            onDates={showDates}
+            onMask={showMask}
+            onPayment={showPayment}
+            onDelete={reset}
+            resume={hasWork ? () => navigate(hasDraft ? 'review' : 'upload') : undefined}
+          />
+        )}
+        {stage === 'scam' && <ScamShield language={language} onBack={back} />}
+        {stage === 'payment' && (
+          <PaymentHelp language={language} onBack={back} onScam={showScam} onMask={showMask} />
+        )}
+        {stage === 'upload' && (
+          <UploadScreen
+            language={language}
+            files={files}
+            setFile={setFile}
+            error={uploadError ? pick(language, uploadError) : ''}
+            aiConsent={aiConsent}
+            hasDraft={hasDraft}
+            transmission={transmission}
+            onMask={showMask}
+            setAiConsent={setAiConsent}
+            manualKind={manualKind}
+            setManualKind={chooseKind}
+            onAnalyse={() => startPreparation('ai')}
+            onManual={() => startPreparation('local')}
+            onStartCase={startCase}
+          />
+        )}
+        {stage === 'processing' && (
+          <ProcessingScreen mode={processingMode} language={language} onCancel={back} />
+        )}
+        {stage === 'review' && review && (
+          <ReviewScreen
+            {...review}
+            language={language}
+            selectedKey={selectedKey}
+            transmission={transmission}
+            notice={notice ? pick(language, notice) : ''}
+            files={files}
+            onChange={(key, value) => edit({ kind: 'value', key, value })}
+            onClarity={(key, clear) => edit({ kind: 'clarity', key, clear })}
+            onConfirm={(key) => edit({ kind: 'confirm', key })}
+            onDetail={(key, value) => edit({ kind: 'detail', key, value })}
+            onCompare={() => navigate('result')}
+          />
+        )}
+        {stage === 'result' && review && assessment && (
+          <ResultScreen
+            caseFile={review.caseFile}
+            language={language}
+            assessment={assessment}
+            onPacket={() => navigate('packet')}
+            onDates={showDates}
+            onPayment={showPayment}
+            onReview={inspect}
+            onStartCase={startCase}
+          />
+        )}
+        {stage === 'packet' && review && assessment && (
+          <PacketScreen
+            key={language}
+            {...review}
+            files={files}
+            fileHashes={fileHashes}
+            transmissionState={transmission}
+            onMask={showMask}
+            onPayment={showPayment}
+            language={language}
+            assessment={assessment}
+            onReview={inspect}
+          />
+        )}
       </Shell>
-      <Suspense
-        fallback={
-          <div className="tool-wait" role="status">
-            {t(language, 'Opening tool…', 'टूल खुल रहा है…')}
-          </div>
-        }
-      >
-        {tool === 'guide' && (
-          <HowItWorksDrawer
-            stage={stage}
-            outcome={assessment?.outcome}
-            language={language}
-            onClose={closeTool}
-          />
-        )}
-        {tool === 'services' && <OfficialLinks language={language} onClose={closeTool} />}
-        {tool === 'date' && (
-          <DateTool
-            language={language}
-            onClose={closeTool}
-            issueDate={stage === 'result' ? review?.caseFile.issueDate : undefined}
-            duplicate={stage === 'result' && review?.caseFile.kind === 'duplicate-event'}
-          />
-        )}
-        {tool === 'mask' && (
-          <PhotoMask
-            language={language}
-            onClose={closeTool}
-            records={
-              stage === 'upload' || stage === 'packet'
-                ? {
-                    files,
-                    labels: recordLabels(language, manualKind === 'duplicate-event'),
-                    replace:
-                      stage === 'upload'
-                        ? (key, file) => {
-                            closeTool();
-                            setFile(key, file);
-                          }
-                        : undefined,
-                  }
-                : undefined
-            }
-          />
-        )}
-      </Suspense>
+      {tool === 'guide' && (
+        <HowItWorksDrawer
+          stage={stage}
+          outcome={assessment?.outcome}
+          language={language}
+          onClose={closeTool}
+        />
+      )}
+      {tool === 'services' && <OfficialLinks language={language} onClose={closeTool} />}
+      {tool === 'date' && (
+        <DateTool
+          language={language}
+          onClose={closeTool}
+          issueDate={stage === 'result' ? review?.caseFile.issueDate : undefined}
+          duplicate={stage === 'result' && review?.caseFile.kind === 'duplicate-event'}
+        />
+      )}
+      {tool === 'mask' && (
+        <PhotoMask
+          language={language}
+          onClose={closeTool}
+          records={
+            stage === 'upload' || stage === 'packet'
+              ? {
+                  files,
+                  labels: recordLabels(language, manualKind === 'duplicate-event'),
+                  replace:
+                    stage === 'upload'
+                      ? (key, file) => {
+                          closeTool();
+                          setFile(key, file);
+                        }
+                      : undefined,
+                }
+              : undefined
+          }
+        />
+      )}
       <ConfirmDialog
         open={!!pending}
         title={
