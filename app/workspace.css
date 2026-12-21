@@ -561,7 +561,7 @@
   top: 1rem;
   z-index: 1;
 }
-.compare-bar > span {
+.compare-bar > .review-index {
   color: var(--muted);
   font-weight: 640;
   font-variant-numeric: tabular-nums;
@@ -704,7 +704,7 @@
     padding-inline: 0.85rem;
     min-height: 2.9rem;
   }
-  .compare-bar > span {
+  .compare-bar > .review-index {
     font-size: 0.875rem;
   }
   .choice-list button {
@@ -743,7 +743,7 @@
   .event-fields {
     grid-template-columns: minmax(0, 1fr);
   }
-  .compare-bar > span {
+  .compare-bar > .review-index {
     max-width: 6.25rem;
   }
   .choice-list button {
@@ -837,10 +837,65 @@
     align-items: stretch;
     text-align: center;
   }
-  .compare-bar > span {
+  .compare-bar > .review-index {
     max-width: none;
   }
   .compare-bar .btn {
     padding-inline: 0.5rem;
   }
+}
+
+
+/* Keep the current field and the route back to other fields within reach. */
+.compare-bar .review-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+  color: var(--accent);
+  line-height: 1.35;
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+.review-links {
+  padding-block: 0.85rem 1rem;
+}
+.review-links ol {
+  list-style: none;
+  padding: 0;
+  margin: 0.6rem 0 0;
+}
+.review-links li + li {
+  border-top: 1px solid var(--rule);
+}
+.review-links button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  align-items: center;
+  padding-block: 0.85rem;
+  text-align: start;
+  font-weight: 630;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  scroll-margin-block: 6rem 1rem;
+}
+.review-links small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 460;
+  margin-top: 0.15rem;
+}
+.review-mark {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.review-links button:is(:focus-visible, :hover) {
+  color: var(--accent);
 }

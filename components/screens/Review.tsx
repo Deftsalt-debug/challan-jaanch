@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   VEHICLE_FAMILIES,
   canConfirm,
@@ -22,6 +22,7 @@ import type { TransmissionState, UploadedFiles } from '../../lib/uploads';
 import { EvidenceWorkbench, Plates } from '../EvidenceWorkbench';
 import { TransferNotice } from '../TransferNotice';
 import { Icon } from '../Icon';
+import { DialogHeader, Modal } from '../Modal';
 
 interface ReviewScreenProps {
   caseFile: DemoCase;
@@ -296,11 +297,137 @@ function NoticeDetails({ caseFile, language, confirmed, onConfirm, onDetail }: R
   );
 }
 
+function ReviewIndex({
+  language,
+  fields,
+  unchecked,
+  onChoose,
+}: {
+  language: Language;
+  fields: { key: string; name: string; unclear?: boolean }[];
+  unchecked: string[];
+  onChoose: (key: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const destination = useRef<string | null>(null);
+  // Let the native dialog release focus before moving to an explicit selection.
+  // Cancel just restores the trigger. Never move on ordinary typing or renders.
+  useEffect(() => {
+    if (open || !destination.current) return;
+    const key = destination.current;
+    destination.current = null;
+    onChoose(key);
+  }, [open, onChoose]);
+  const close = () => setOpen(false);
+  const count = fields.length - unchecked.length + '/' + fields.length;
+  const title = t(language, 'Review checklist', 'जाँच सूची');
+  const summary = count + ' ' + t(language, 'confirmed', 'पुष्ट');
+  return (
+    <>
+      <button
+        className="review-index"
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={title + ', ' + summary}
+        onClick={(event) => {
+          // A pointer activation in WebKit does not necessarily focus a button.
+          event.currentTarget.focus({ preventScroll: true });
+          setOpen(true);
+        }}
+      >
+        <span role="status">{summary}</span>
+        <Icon name="down" size={17} />
+      </button>
+      {open && (
+        <Modal open placement="sheet" labelledBy="review-index-title" onClose={close}>
+          <div
+            onKeyDown={(event) => {
+              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+              const buttons = [...event.currentTarget.querySelectorAll('button')];
+              const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+              const last = buttons.length - 1;
+              if (index < 0) return;
+              const next: Record<string, number> = {
+                ArrowDown: index === last ? 0 : index + 1,
+                ArrowUp: index === 0 ? last : index - 1,
+                Home: 1,
+                End: last,
+              };
+              if (!Object.hasOwn(next, event.key)) return;
+              event.preventDefault();
+              buttons[next[event.key]].focus();
+            }}
+          >
+            <DialogHeader
+              title={title}
+              id="review-index-title"
+              closeLabel={t(language, 'Close', 'बंद करें')}
+              onClose={close}
+            />
+            <div className="dialog-body review-links">
+              <p className="help">
+                {t(
+                  language,
+                  'Choose a field to check or edit it.',
+                  'कोई भी जानकारी जाँचने या बदलने के लिए उसे चुनें।',
+                )}
+              </p>
+              <ol>
+                {fields.map(({ key, name, unclear }, index) => {
+                  const checked = !unchecked.includes(key);
+                  return (
+                    <li key={key}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          destination.current = key;
+                          close();
+                        }}
+                      >
+                        <span aria-hidden="true" className="review-mark">
+                          {checked ? <Icon name="check" /> : index + 1}
+                        </span>
+                        <span>
+                          {name}
+                          <small>
+                            {!checked
+                              ? t(language, 'To check', 'जाँच बाकी है')
+                              : unclear
+                                ? t(language, 'Confirmed as unclear', 'अस्पष्ट के रूप में पुष्ट')
+                                : t(language, 'Checked', 'पुष्ट')}
+                          </small>
+                        </span>
+                        <Icon name="next" size={17} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 export function ReviewScreen(props: ReviewScreenProps) {
   const { caseFile, language, confirmed, notice, files, transmission, selectedKey, onCompare } = props;
   const required = caseFile.facts.filter((f) => f.decisive);
   const unchecked = required.filter((f) => !confirmed.has(f.key) || !canConfirm(f)).map((f) => f.key);
-  const total = required.length + Number(hasNoticeDetails(caseFile));
+  const fields: { key: string; name: string; unclear?: boolean }[] = required.map((f) => ({
+    key: f.key,
+    name: pick(language, f.label),
+    unclear: f.clarity === 'unclear',
+  }));
+  if (hasNoticeDetails(caseFile))
+    fields.push({
+      key: 'notice',
+      name:
+        caseFile.kind === 'duplicate-event'
+          ? t(language, 'First notice issue date', 'पहला चालान जारी होने की तारीख़')
+          : t(language, 'Notice details', 'चालान विवरण'),
+    });
   if (hasNoticeDetails(caseFile) && (!confirmed.has('notice') || noticeProblem(caseFile)))
     unchecked.push('notice');
   // A direct source link focuses once before paint. Ordinary Back navigation must never
@@ -309,8 +436,8 @@ export function ReviewScreen(props: ReviewScreenProps) {
     if (selectedKey) focusEntry(selectedKey);
   }, [selectedKey]);
   const two = caseFile.kind === 'duplicate-event';
-  const jump = () => {
-    if (unchecked[0] === 'notice' && noticeProblem(caseFile)) {
+  const jump = (key: string) => {
+    if (key === 'notice' && (noticeProblem(caseFile) || confirmed.has(key))) {
       const target =
         document.getElementById(invalidNoticeDate(caseFile) ? 'notice-date' : 'notice-number') ??
         document.getElementById('notice-date');
@@ -318,7 +445,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
       target?.focus();
       return;
     }
-    focusEntry(unchecked[0]);
+    focusEntry(key);
   };
   return (
     <div className="frame workspace review-page">
@@ -385,10 +512,8 @@ export function ReviewScreen(props: ReviewScreenProps) {
           ))}
         </section>
         <div className="compare-bar">
-          <span role="status">
-            {total - unchecked.length}/{total} {t(language, 'confirmed', 'पुष्ट')}
-          </span>
-          <button className="btn primary" onClick={unchecked.length ? jump : onCompare}>
+          <ReviewIndex language={language} fields={fields} unchecked={unchecked} onChoose={jump} />
+          <button className="btn primary" onClick={unchecked.length ? () => jump(unchecked[0]) : onCompare}>
             {unchecked.length
               ? t(language, 'Next unchecked field', 'अगला अपुष्ट मान')
               : t(language, 'Run the comparison', 'तुलना चलाएँ')}

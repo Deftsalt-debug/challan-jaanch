@@ -45,3 +45,7 @@ Use short feedback for presses and selection, 230ms for screen changes, 220–25
 - A three-state fictional dataset comes from the repo. It is useful for testing the limits of the rules. Keep it labelled. Avoid fake metrics, endorsements, decorative numbering, stock cards, gradients on text and government logos.
 
 Original illustration produced with built-in image generation and delivered as responsive AVIF with WebP fallbacks in both themes. See the [artwork notes](docs/ARTWORK.md). No third-party imagery or interface code was copied.
+
+## Finding a field during a comparison
+
+The confirmation count opens a bilingual checklist. It lists field names and confirmation states without repeating registration numbers, dates, or uploaded records. Selecting a field moves focus there. Closing without choosing returns to the count. Keep the linear next-field button for sequential review. No checklist action grants approval or persists case data.
