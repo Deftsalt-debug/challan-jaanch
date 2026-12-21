@@ -297,6 +297,8 @@ function NoticeDetails({ caseFile, language, confirmed, onConfirm, onDetail }: R
   );
 }
 
+type ChecklistItem = { key: string; name: string; unclear?: boolean };
+
 function ReviewIndex({
   language,
   fields,
@@ -304,7 +306,7 @@ function ReviewIndex({
   onChoose,
 }: {
   language: Language;
-  fields: { key: string; name: string; unclear?: boolean }[];
+  fields: ChecklistItem[];
   unchecked: string[];
   onChoose: (key: string) => void;
 }) {
@@ -415,7 +417,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
   const { caseFile, language, confirmed, notice, files, transmission, selectedKey, onCompare } = props;
   const required = caseFile.facts.filter((f) => f.decisive);
   const unchecked = required.filter((f) => !confirmed.has(f.key) || !canConfirm(f)).map((f) => f.key);
-  const fields: { key: string; name: string; unclear?: boolean }[] = required.map((f) => ({
+  const fields: ChecklistItem[] = required.map((f) => ({
     key: f.key,
     name: pick(language, f.label),
     unclear: f.clarity === 'unclear',
@@ -436,11 +438,11 @@ export function ReviewScreen(props: ReviewScreenProps) {
     if (selectedKey) focusEntry(selectedKey);
   }, [selectedKey]);
   const two = caseFile.kind === 'duplicate-event';
-  const jump = (key: string) => {
-    if (key === 'notice' && (noticeProblem(caseFile) || confirmed.has(key))) {
-      const target =
-        document.getElementById(invalidNoticeDate(caseFile) ? 'notice-date' : 'notice-number') ??
-        document.getElementById('notice-date');
+  // The checklist is for editing. Next can go straight to confirming valid details.
+  const jump = (key: string, intent: 'edit' | 'next' = 'edit') => {
+    if (key === 'notice' && (intent === 'edit' || noticeProblem(caseFile))) {
+      const useDate = two || invalidNoticeDate(caseFile) || !caseFile.challanNumber.trim();
+      const target = document.getElementById(useDate ? 'notice-date' : 'notice-number');
       target?.closest('details')?.setAttribute('open', '');
       target?.focus();
       return;
@@ -513,7 +515,10 @@ export function ReviewScreen(props: ReviewScreenProps) {
         </section>
         <div className="compare-bar">
           <ReviewIndex language={language} fields={fields} unchecked={unchecked} onChoose={jump} />
-          <button className="btn primary" onClick={unchecked.length ? () => jump(unchecked[0]) : onCompare}>
+          <button
+            className="btn primary"
+            onClick={unchecked.length ? () => jump(unchecked[0], 'next') : onCompare}
+          >
             {unchecked.length
               ? t(language, 'Next unchecked field', 'अगला अपुष्ट मान')
               : t(language, 'Run the comparison', 'तुलना चलाएँ')}
