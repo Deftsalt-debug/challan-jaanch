@@ -1,11 +1,13 @@
 import { defineConfig } from '@playwright/test';
+import { availableParallelism } from 'node:os';
 
 const port = 4383;
 const baseURL = 'http://127.0.0.1:' + port;
 
 export default defineConfig({
   testDir: './tests/browser',
-  workers: 1,
+  // Each spec uses isolated browser contexts and local, page-scoped API stubs.
+  workers: Math.min(4, availableParallelism()),
   forbidOnly: true,
   reporter: 'list',
   use: {
