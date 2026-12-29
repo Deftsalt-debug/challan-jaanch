@@ -26,26 +26,37 @@ export class InputError extends Error {
 }
 
 /** Bound actual bytes even if the sender omits Content-Length or the body is chunked. */
-export async function readJson(body: ReadableStream<Uint8Array> | null, limit: number): Promise<unknown> {
+export async function readJson(
+  body: ReadableStream<Uint8Array> | null,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<unknown> {
   if (!body) throw new InputError('BAD_REQUEST');
   const reader = body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
   const chunks: string[] = [];
   let size = 0;
+  // Cancelling the reader also settles a pending read if the sender stops mid-upload.
+  const cancel = () => void reader.cancel().catch(() => {});
+  signal?.addEventListener('abort', cancel, { once: true });
   try {
+    signal?.throwIfAborted();
     while (true) {
       const { done, value } = await reader.read();
+      signal?.throwIfAborted();
       if (done) break;
       size += value.byteLength;
       if (size > limit) throw new InputError('PAYLOAD_TOO_LARGE', 413);
-      chunks.push(decoder.decode(value, { stream: true }));
+      if (value.byteLength) chunks.push(decoder.decode(value, { stream: true }));
     }
     chunks.push(decoder.decode());
     return JSON.parse(chunks.join(''));
   } catch (error) {
-    void reader.cancel().catch(() => {});
+    cancel();
+    if (signal?.aborted) throw new InputError('CANCELLED', 408);
     throw error instanceof InputError ? error : new InputError('BAD_REQUEST');
   } finally {
+    signal?.removeEventListener('abort', cancel);
     reader.releaseLock();
   }
 }
@@ -82,7 +93,7 @@ export async function documentsFrom(request: Request): Promise<DocumentInput[]> 
   const length = request.headers.get('content-length');
   if (length !== null && !/^\d+$/u.test(length)) throw new InputError('BAD_REQUEST');
   if (Number(length) > MAX_BODY_BYTES) throw new InputError('PAYLOAD_TOO_LARGE', 413);
-  const data = await readJson(request.body, MAX_BODY_BYTES);
+  const data = await readJson(request.body, MAX_BODY_BYTES, request.signal);
   const payload = data as { documents?: unknown; consent?: unknown } | null;
   const files = payload?.documents;
   if (!Array.isArray(files) || files.length < 2) throw new InputError('MISSING_DOCUMENTS');
