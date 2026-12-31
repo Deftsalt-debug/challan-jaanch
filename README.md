@@ -33,6 +33,8 @@ npm run test:browser
 
 `npm run verify` runs lint, strict type checking, unit tests and a Worker build. The release check adds a lockfile audit. Browser tests use the build on loopback with fictional records and stubbed extraction. Run `npm start` for a local preview at [port 4173](http://127.0.0.1:4173).
 
+Playwright runs the four spec files in parallel with up to four workers, capped by available CPU parallelism. For serial debugging or a memory-constrained machine, run `npm run test:browser -- --workers=1`.
+
 CI checks every PR update. On `codex/`, `pr/` and `dependabot/` branches, open a draft PR or use **Run workflow** in Actions for early feedback. Other branches still run on push.
 
 [Audit](AUDIT.md) · [Sources and limits](docs/SOURCES.md) · [Original submission](SUBMISSION.md) · [MIT](LICENSE) · [Font licences](public/font-licenses.txt)
