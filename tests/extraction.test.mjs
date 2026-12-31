@@ -163,6 +163,51 @@ test('client cancellation prevents a provider call', async () => {
   assert.equal(calls.length, 0);
 });
 
+for (const phase of ['before reading', 'during a pending read']) {
+  test(`client cancellation ${phase} stops the upload stream`, { timeout: 2000 }, async () => {
+    const abort = new AbortController();
+    const waiting = Promise.withResolvers();
+    let reads = 0;
+    let cancellations = 0;
+    const body = new ReadableStream(
+      {
+        pull(controller) {
+          reads++;
+          if (reads === 1) controller.enqueue(new TextEncoder().encode('{"consent":true,'));
+          else waiting.resolve(); // No further bytes arrive.
+        },
+        cancel() {
+          cancellations++;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const req = new Request('https://example.test/api/analyze', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+      duplex: 'half',
+      signal: abort.signal,
+    });
+    if (phase === 'before reading') abort.abort();
+    const result = POST(req);
+    if (phase === 'during a pending read') {
+      await waiting.promise;
+      abort.abort('private reason');
+    }
+    const response = await result;
+    assert.equal(response.status, 408);
+    const failure = await response.json();
+    assert.equal(failure.code, 'CANCELLED');
+    assert.equal(failure.upstreamAttempted, false);
+    assert.doesNotMatch(JSON.stringify(failure), /private reason/);
+    assert.equal(reads, phase === 'before reading' ? 0 : 2);
+    assert.equal(cancellations, 1);
+    assert.equal(body.locked, false);
+    assert.equal(calls.length, 0);
+  });
+}
+
 test('refusals, ambiguous answers, unexpected properties and invalid dates fail closed', () => {
   for (const response of [
     null,
