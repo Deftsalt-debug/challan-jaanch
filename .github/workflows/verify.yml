@@ -1,6 +1,12 @@
 name: Verify
 
-on: [push, pull_request]
+on:
+  push:
+    # PR branches run the merge check once. Other branches keep pre-PR checks.
+    branches-ignore: ['codex/**', 'dependabot/**', 'pr/**']
+    tags: ['**']
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -8,6 +14,10 @@ permissions:
 env:
   NEXT_TELEMETRY_DISABLED: '1'
   WRANGLER_SEND_METRICS: 'false'
+
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
@@ -27,7 +37,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run release:check
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:browser
 
   submission:
