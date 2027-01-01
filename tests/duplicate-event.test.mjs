@@ -14,6 +14,11 @@ function pair(first, second = first) {
 
 test('incomplete fingerprints cannot be confirmed or exported, even if both entries match', () => {
   for (const event of [
+    '18:07 · Camera or location code · ₹500', '18:07 · कैमरा या स्थान कोड · ₹५००',
+    '18:07 · कैमरे की आईडी · ₹500', '18:07 · ५०० रुपये मात्र · ₹500',
+    '18:07 · 500 INR only · ₹500', '18:07 · 500 Rs. only · ₹500',
+    '18:07 · Rupees 500 · ₹500', '18:07 · 500 rupees · ₹500', '18:07 · 14/08/2026 · ₹500',
+    '18:07 · 2026-08-14 · ₹500', '18:07 · Unspecified · ₹500', '18:07 · Camera 18:07 · ₹500',
     '18:07 · CAM-44', '18:07 · INR 500', '18:07 · · ₹500', '18:07 · CAM-44 · ',
     '18:07 · unknown · ₹500', '18:07 · CAM-44 · CAM-45', '18:07 · INR 500 · ₹500',
     'CAM-44 · ₹500', '24:80 · CAM-44 · ₹500', '18:07 · CAM-44 · ₹5,0',
@@ -66,6 +71,7 @@ test('a labelled camera needs a value and the full printed identifiers must stil
   for (const camera of [
     'Camera No. 17', 'कैमरा नंबर १७', 'Location Code: NH 48', 'ID912', 'कैमरा नं. १७',
     'CAM-RS-17A', 'Location: RS-17', 'CAM-INR-2', 'CAMID12',
+    'RS123A', 'CAM-RS42-A', 'CAM-12:34', 'C-54:15',
   ]) {
     const first = `18:07 · ${camera} · ₹1,500`;
     const { caseFile, confirmed, assessment } = pair(first);
