@@ -260,9 +260,19 @@ export function factLimit(key: string): number {
 const eventAmount = /^(?:(?:₹|INR|RS\.?) *)?(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?$/u;
 const missingCamera = new Set([
   'NA', 'NIL', 'NONE', 'NULL', 'UNKNOWN', 'UNAVAILABLE', 'ABSENT', 'MISSING', 'UNCLEAR', 'UNREADABLE',
+  'NOCAMERA', 'NOLOCATION', 'NOCAM', 'NOTPRINTED', 'NOTPRESENT', 'NOTRECORDED',
   'NOTAPPLICABLE', 'NOTAVAILABLE', 'NOTKNOWN', 'NOTPROVIDED', 'NOTVISIBLE', 'NOTSHOWN', 'NOTGIVEN',
-  'अज्ञात', 'अनुपलब्ध', 'अस्पष्ट', 'उपलब्धनहीं', 'पतानहीं', 'लागूनहीं', 'नहींदिया', 'दर्जनहीं',
+  'अज्ञात', 'अनुपलब्ध', 'अस्पष्ट', 'उपलब्धनहीं', 'पतानहीं', 'लागूनहीं', 'नहींदिया', 'दर्जनहीं', 'नहीं',
 ]);
+
+function hasCamera(camera: string) {
+  // Keep the printed identifier intact for comparison. Strip labels only when checking for missing evidence.
+  const value = camera.replace(/^(?:CAMERA|LOCATION|CAM|कैमरा|स्थान)(?: *(?:ID|CODE|आईडी|कोड))?(?:[ :#.-]+|$)/u, '');
+  const words = value.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+  if (!/[\p{L}\p{N}]/u.test(words) || missingCamera.has(words)) return false;
+  if (/\d{1,2} *: *\d{2}|₹/u.test(value)) return false;
+  return !/^(?:(?:INR|RS\.?|रुपये?) *(?:\d.*)?|[\d. ]+(?:INR|RS\.?|रुपये?))$/u.test(value);
+}
 
 function eventParts(value: string) {
   const text = normaliseIdentifier(value).replace(/[०-९]/gu, digit => String(digit.charCodeAt(0) - 0x0966));
@@ -273,11 +283,7 @@ function eventParts(value: string) {
   if (separator === ',' && eventAmount.test(camera + ',' + amount)) return null;
   if (!/^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/u.test(time) &&
       !/^(?:0?[1-9]|1[0-2]):[0-5]\d(?::[0-5]\d)? ?[AP]M$/u.test(time)) return null;
-  // Strip punctuation for placeholder detection only. CAM-44 and CAM44 may be different cameras.
-  const label = camera.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
-  if (!/[\p{L}\p{N}]/u.test(label) || missingCamera.has(label) || /^\d{1,2}:\d{2}/u.test(camera) ||
-      /^(?:₹|INR|RS\.?) *(?:\d|$)/u.test(camera)) return null;
-  if (!eventAmount.test(amount)) return null;
+  if (!hasCamera(camera) || !eventAmount.test(amount)) return null;
   return { time, camera, amount };
 }
 
