@@ -26,6 +26,11 @@ test('incomplete fingerprints cannot be confirmed or exported, even if both entr
     '18:07 · Camera: N/A · ₹500', '18:07 · No camera · ₹500', '18:07 · कैमरा अज्ञात · ₹500',
     '18:07 · 18 : 07 · ₹500', '18:07 · 500 INR · ₹500', '18:07 · ५०० रुपये · ₹५००',
     '18:07 · Location not provided · ₹500', '18:07 · Camera ID: missing · ₹500',
+    '18:07 · Camera No. · ₹500', '18:07 · Camera number: N/A · ₹500',
+    '18:07 · Unknown location · ₹500', '18:07 · N/A (camera) · ₹500',
+    '18:07 · अज्ञात कैमरा · ₹५००', '18:07 · कैमरा नंबर: अनुपलब्ध · ₹५००',
+    '18:07 · Camera No: 500 INR · ₹500', '18:07 · Camera Number Not Known · ₹500',
+    '18:07 · Not Visible (Camera ID) · ₹500',
   ]) {
     const { caseFile, confirmed, byKey, assessment } = pair(event);
     assert.equal(canConfirm(byKey.eventA), false, event);
@@ -50,4 +55,18 @@ test('time, camera and amount must each match independently', () => {
   assert.equal(canMakePacket(pair(first, '१८:०७:०४ | CAM-४४ | ₹५००').assessment), true);
   assert.equal(canMakePacket(pair(first, '18:07:04 · CAM44 · ₹500').assessment), false);
   assert.equal(canMakePacket(pair('18:07 · NOIDA-3 · ₹500').assessment), true);
+});
+
+test('a labelled camera needs a value and the full printed identifiers must still match', () => {
+  for (const camera of ['Camera No. 17', 'कैमरा नंबर १७', 'Location Code: NH 48', 'ID912']) {
+    const first = `18:07 · ${camera} · ₹1,500`;
+    const { caseFile, confirmed, assessment } = pair(first);
+    assert.equal(canMakePacket(assessment), true, camera);
+    const packet = packetFor({ caseFile, confirmed, attested: true, packetMode: 'official', language: 'en' });
+    assert.deepEqual(packet.claims.map(claim => claim.id), ['F-DUP-01']);
+  }
+  const labelled = '18:07 · Camera No. 17 · ₹500';
+  for (const other of ['17', 'Location 17', 'Camera No. 18']) {
+    assert.equal(pair(labelled, `18:07 · ${other} · ₹500`).assessment.outcome, 'none', other);
+  }
 });

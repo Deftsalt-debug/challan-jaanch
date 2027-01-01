@@ -8,6 +8,8 @@ On 1 January 2027, Challan Jaanch updated its [record comparison](../lib/cases.t
 
 The notice numbers must differ and the capture identifiers must match. Each event must supply a time, a camera or location, and an amount. The app compares the three values separately and accepts Devanagari digits. Use the same separator for both field boundaries. A grouped amount can look like two numeric fields, so use middle dots or an explicit currency marker to disambiguate a numeric camera. [Examples](../tests/duplicate-event.test.mjs) cover missing fields, conflicting records and complete matches.
 
+A label such as “Camera No.” or “कैमरा नंबर” needs a value. A missing-value marker before or after the label cannot establish a match. The comparison still includes the full identifier, so “Camera No. 17” and “Location 17” differ. Check numeric codes against the notices. The tool cannot tell what an unlabelled number represents.
+
 ## Dates
 
 The [Gazette of India](https://egazette.gov.in/WriteReadData/2026/269493.pdf#page=1) published G.S.R. 48(E) on 21 January 2026. See the [commencement clause](https://egazette.gov.in/WriteReadData/2026/269493.pdf#page=4) and the [Ministry’s answer to Rajya Sabha question 3764](https://sansad.in/getFile/annex/270/AU3764_TntZ75.pdf?source=pqars), dated 25 March 2026.
