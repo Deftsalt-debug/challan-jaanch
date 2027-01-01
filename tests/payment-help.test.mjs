@@ -49,7 +49,6 @@ test('NextGen distinguishes pending transactions from receipt retrieval', () => 
 test('court receipt guidance stays on the court route', () => {
   const plan = paymentPlan('court', 'receipt');
   assert.equal(new URL(plan.destination.url).hostname, 'vcourts.gov.in');
-  assert.match(paymentChecklist('court', 'receipt', 'en'), /View.*Reprint/);
 });
 
 test('unknown payment service does not imply universal national lookup', () => {

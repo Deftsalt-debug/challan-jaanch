@@ -195,6 +195,42 @@ test('a repeated capture requires a complete, possible date, time, camera code a
   }
 });
 
+test('an amount with grouping commas cannot supply a missing camera', () => {
+  for (const amount of ['1,500', '1,00,500', '१२,५००.५०', 'INR 1,250.50']) {
+    const value = `${event.date},${event.time},${amount}`;
+    assert.deepEqual(parseEvent(value), { ...event, camera: '', amount });
+    assert.equal(check({ ...notices, eventA: value, eventB: value }).outcome, 'review');
+  }
+  const missing = '2026-08-14, 18:07:04, 1 ,500';
+  assert.equal(check({ ...notices, eventA: missing, eventB: missing }).outcome, 'review');
+  const value = `${event.date}, ${event.time}, 44, INR 500`;
+  assert.equal(check({ ...notices, eventA: value, eventB: value }).outcome, 'supported');
+});
+
+test('two copies of a heading, time or amount are not independent camera evidence', () => {
+  for (const camera of [
+    'Camera or location code', 'कैमरा या स्थान कोड', 'कैमरे की आईडी', 'कैमरे का कोड',
+    '500 INR only', '500 Rs. only', '५०० रुपये मात्र', '500 Rupees', 'Rupees 500', '14/08/2026',
+    'Camera number', 'Camera number: N/A', 'Camera No. 500 INR', 'CameraID Missing',
+    'CCTV ID', 'CAM ID', 'Location ID', 'Unspecified', 'कैमरा नं.', 'स्थान', 'कैमरा नंबर',
+    '18:07', '09:35:12', 'Camera 18:07', '१७ : ३२', 'INR500', 'Rs. 500', '500 INR', '500/-',
+    'रुपये ५०० मात्र', '५०० रु.', 'Camera No. 000', 'CCTV X', '2026-08-14',
+  ]) {
+    const value = formatEvent({ ...event, camera });
+    const fact = { ...cases['duplicate-event'].facts.find((f) => f.key === 'eventA'), value };
+    assert.ok(factProblem(fact)?.hi, camera);
+    assert.equal(check({ ...notices, eventA: value, eventB: value }).outcome, 'review', camera);
+  }
+  for (const camera of ['44', '०४४', 'NOIDA-3', 'स्थान-३', 'East Gate', 'Camera No. 17',
+    'कैमरा नंबर १७', 'CAM-RS-17A', 'CAM-INR-2', 'ID912', 'RS-17', 'RS123A', 'CAM-RS42-A', 'CAM-12:34', 'C-54:15']) {
+    const value = formatEvent({ ...event, camera });
+    assert.equal(check({ ...notices, eventA: value, eventB: value }).outcome, 'supported', camera);
+  }
+  const eventA = formatEvent({ ...event, camera: 'Camera No. 17' });
+  const eventB = formatEvent({ ...event, camera: '17' });
+  assert.equal(canMakePacket(check({ ...notices, eventA, eventB })), false);
+});
+
 test('equivalent event formatting agrees while distinct days and differing components do not', () => {
   for (const eventB of [
     '2026-08-14 · 18:07:04  · cj-cam-44 · ₹500.00',

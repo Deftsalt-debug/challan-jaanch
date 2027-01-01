@@ -200,9 +200,6 @@ const shortenerHosts = new Set([
 ]);
 const impersonationWords = [
   'challan',
-  'echallan',
-  'parivahan',
-  'mparivahan',
   'vahan',
   'trafficpolice',
   'traffic-police',

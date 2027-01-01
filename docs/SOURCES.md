@@ -54,6 +54,10 @@ The following are conservative product rules, reviewed on 20 December 2026 IST. 
 - **Uncertainty and review.** The comparison uses confirmed readings. Changing a reading clears its confirmation. Missing proof produces an explanation and follow-up options without a packet. A supplied notice number or issue date must also be reviewed. [Validation tests](../tests/validation.test.mjs) cover incomplete and conflicting records.
 - **Message checks.** Fixed bilingual text patterns and local address parsing can miss new wording and can flag benign examples. The tool never declares a message safe. The [Ministry of Home Affairs release of 10 December 2026](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2347847&lang=2&reg=48) records an X warning about deceptive Android applications. The app uses its own neutral examples and separates the reported incident from the content of the message. It does not monitor social networks.
 
+### Camera evidence
+
+On 1 January 2027, we updated the [event input check](../lib/evidence-input.ts) for Indian notices. Copy the camera or location code from each notice into its own field. If the code is missing, mark the source unclear. Two identical labels, timestamps or currency amounts cannot establish a match. A comma may group the digits of an amount, so the reviewer must enter an ambiguous numeric code separately. The [tests](../tests/validation.test.mjs) show how this product rule preserves printed identifiers. Only the person reading the original can confirm what a bare number represents.
+
 ## Design precedents
 
 These projects informed the design. Their code, branding, legal claims and user data are outside this project.

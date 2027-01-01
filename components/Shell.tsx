@@ -160,9 +160,6 @@ export function Shell({
             <button
               onClick={() => onStep('scam')}
               disabled={unavailable}
-              aria-label={
-                inCase ? t(language, 'Scam check', 'ठगी जाँच') : t(language, 'Check a message', 'संदेश जाँचें')
-              }
               aria-current={stage === 'scam' ? 'page' : undefined}
             >
               <Icon name="message" />

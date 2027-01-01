@@ -368,6 +368,12 @@ export function parseEvent(value: string): EventFields {
   if (fields.length === 3 && /^\d{1,2}:/u.test(fields[0].trim())) fields.unshift('');
   if (fields.length < 4) return { date: '', time: '', camera: value, amount: '' };
   const [date, time] = fields;
+  // In comma-separated input the last two parts may be a single grouped
+  // amount. Keep it intact and ask for the camera in its own control.
+  if (!value.includes('·') && !value.includes('|') && fields.length === 4) {
+    const grouped = fields[2].trim() + ',' + fields[3].trim();
+    if (amountKey(grouped)) return { date, time, camera: '', amount: grouped.replace(/^₹/u, '') };
+  }
   const camera = fields.slice(2, -1).join(' · ');
   const amount = fields[fields.length - 1].replace(/^₹/u, '');
   return { date, time, camera, amount };
@@ -380,6 +386,30 @@ function amountKey(value: string): string | null {
   if (!match) return null;
   const paise = match[1].replaceAll(',', '') + (match[2] ?? '').padEnd(2, '0');
   return paise.replace(/^0+/u, '') || null;
+}
+
+const cameraLabel = /^(?:CAMERA|CAM|CCTV|LOCATION|कैमरा|कैमरे|सीसीटीवी|स्थान)?(?:ID|CODE|NUMBER|NO|आईडी|आइडी|कोड|नं|नंबर|नम्बर|संख्या|क्रमांक)?$/u;
+
+function usableCamera(value: string): boolean {
+  const code = normaliseIdentifier(value);
+  if (!usableCode(code) || /\d\s*\/\s*-/u.test(code)) return false;
+  // Strip labels only to check for a value. Compare the complete printed
+  // codes below and keep punctuation inside identifiers such as CAM-RS-17A.
+  const payload = code
+    .replace(/[\p{L}\p{M}\p{N}]+/gu, (word) => cameraLabel.test(wording(word)) ? '' : word)
+    .replace(/^[ ./:_-]+|[ ./:_-]+$/gu, '');
+  if (!usableCode(payload) || payload === 'UNSPECIFIED') return false;
+  // A complete date or clock reading is a different event field. Keep
+  // prefixed identifiers such as CAM-12:34 distinct from a bare timestamp.
+  if (!code.endsWith('-' + payload) &&
+      /^(?:\d{1,2} *: *\d{2}(?: *: *\d{2})? *(?:[AP]M)?|\d{1,4}[./-]\d{1,2}[./-]\d{2,4})$/u.test(payload)) return false;
+  if (payload !== code && /^(?:OR|AND|या|और|की|का|के)$/u.test(payload)) return false;
+
+  // Check both "Rs. 500" and "500 INR only" without rejecting RS-17 or RS123A.
+  const amount = payload.replace(/ *(?:ONLY|मात्र)$/u, '');
+  const unit = amount.replace(/^[\d. ]+|[\d. ]+$/gu, '');
+  if (unit === '' && amount !== payload) return false;
+  return !/^(?:INR|RS|RUPEES?|रु|रू|रुपय[ेा]|रुपए)$/u.test(unit);
 }
 
 export function eventProblem(value: string, today: string, localTime: string): Bilingual | null {
@@ -408,8 +438,11 @@ export function eventProblem(value: string, today: string, localTime: string): B
       'घटना का समय जाँचें। भारतीय समय के अनुसार यह भविष्य का नहीं हो सकता।',
     );
   }
-  if (!usableCode(camera)) {
-    return bi('Enter the printed camera or location code.', 'कैमरे या स्थान का छपा हुआ कोड भरें।');
+  if (!usableCamera(camera)) {
+    return bi(
+      'Enter the printed camera or location code without its label. Mark the source unclear if the code is missing.',
+      'बिना शीर्षक के कैमरे या स्थान का छपा हुआ कोड भरें। कोड न मिले तो स्रोत को अस्पष्ट चिह्नित करें।',
+    );
   }
   if (!amountKey(amount)) {
     return bi('Enter the amount in rupees, such as 500 or 1,250.50.', 'राशि रुपये में भरें, जैसे 500 या 1,250.50।');

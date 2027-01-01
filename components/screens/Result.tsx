@@ -68,7 +68,6 @@ function Checks({ language, assessment }: Pick<ResultScreenProps, 'language' | '
     unresolved: t(language, 'Open question', 'सवाल बाकी है'),
     'not-applicable': t(language, 'Not used', 'इस्तेमाल नहीं किया'),
   };
-  if (!assessment.counterChecks.length) return null;
   return (
     <details className="checks">
       <summary>{t(language, 'How we compared the records', 'रिकॉर्ड की तुलना कैसे हुई')}</summary>
