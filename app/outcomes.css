@@ -41,9 +41,6 @@
   margin: 0;
   gap: 1rem;
 }
-.result-page .page-heading h1 {
-  max-width: 28ch;
-}
 .result-page .page-heading .lede {
   max-width: 74ch;
 }

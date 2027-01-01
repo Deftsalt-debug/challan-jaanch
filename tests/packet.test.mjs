@@ -34,6 +34,19 @@ function exported(input) {
   return { packet, brief: buildBrief(packet), manifest: buildManifest(input), draft: grievanceFor(packet) };
 }
 
+test('a stale confirmation cannot export two copies of a missing camera', () => {
+  for (const [language, camera] of [['en', 'Camera Number'], ['hi', '५०० रुपये']]) {
+    const request = ready('duplicate-event', language);
+    assert.deepEqual(packetFor(request, now).claims.map((c) => c.id), ['F-DUP-01']);
+    for (const key of ['eventA', 'eventB']) {
+      setFact(request, key, `2026-08-14 · 18:07:04 · ${camera} · ₹500`);
+    }
+    for (const build of [previewFor, packetFor, buildManifest]) {
+      assert.throws(() => build(request, now), /confirm current evidence/);
+    }
+  }
+});
+
 test('a preview needs confirmed evidence, exports also need explicit, current approval', () => {
   for (const attested of [undefined, false, 1, 'true']) {
     const request = { ...ready(), attested };
@@ -97,7 +110,6 @@ test('private duplicate packets cite each confirmed source even with a stale sum
     assert.equal(manifest.challanNumber, number);
     assert.equal(manifest.issueDate, '2026-08-14');
     assert.equal(manifest.issueDateAppliesTo, 'first_notice');
-    assert.equal(packet.sourceFacts.length, 6);
     assert.deepEqual(manifest.sourceFacts, packet.sourceFacts);
     assert.deepEqual(
       packet.sourceFacts.map((fact) => fact.value),
@@ -122,7 +134,9 @@ test('private duplicate packets cite each confirmed source even with a stale sum
   }
 });
 
-test('masked duplicates with colliding visible suffixes withhold capture metadata and original files', () => {
+test('masked duplicates with colliding visible suffixes withhold capture metadata and original files', (t) => {
+  // The export clock can otherwise coincide with the withheld capture time.
+  t.mock.timers.enable({ apis: ['Date'], now: now.getTime() });
   const request = ready('duplicate-event', 'en', 'redacted');
   request.caseFile.synthetic = false;
   request.caseFile.entryMethod = 'manual';
@@ -132,6 +146,7 @@ test('masked duplicates with colliding visible suffixes withhold capture metadat
   request.files.challan = new File(['demo'], 'OWNER-FIRST.custom', { type: 'application/pdf' });
   request.fileHashes.challan = 'c'.repeat(64);
   const output = exported(request);
+  assert.equal(output.manifest.generatedAt, now.toISOString());
   assert.equal(output.packet.number, 'Both numbers withheld');
   assert.match(output.draft, /distinct notice numbers/);
   assert.doesNotMatch(

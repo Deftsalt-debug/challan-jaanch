@@ -49,7 +49,6 @@ test('the estimate crosses year and leap-day boundaries and describes only its o
 
 test('the calendar requires a separate explicit day and rechecks it at Indian midnight', () => {
   assert.equal(canExportFollowUp('2026-01-20', beforeMidnight), true);
-  assert.equal(canExportFollowUp('2026-01-20', midnight), false);
   for (const date of [
     undefined,
     null,

@@ -48,12 +48,6 @@
 @theme inline {
   --color-bg: var(--paper);
   --color-ink: var(--ink);
-  --color-ink-2: var(--ink-2);
-  --color-ink-3: var(--muted);
-  --color-accent: var(--accent);
-  --color-bad: var(--bad);
-  --color-good: var(--good);
-  --color-line: var(--rule);
 }
 html {
   font-family: var(--sans);
@@ -443,13 +437,6 @@ textarea {
   font-size: 0.875rem;
   font-weight: 700;
   color: var(--muted);
-}
-.chip-good {
-  color: var(--good);
-}
-.chip-info,
-.chip-accent {
-  color: var(--accent);
 }
 .chip-warn {
   color: var(--warn);

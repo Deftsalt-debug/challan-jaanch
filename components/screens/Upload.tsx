@@ -315,7 +315,6 @@ export function UploadScreen({
             </p>
           ) : (
             <DocumentReader
-              key={manualKind}
               language={language}
               files={files}
               error={error}
