@@ -35,6 +35,7 @@ test('incomplete fingerprints cannot be confirmed or exported, even if both entr
     '18:07 · CCTV ID: Missing · ₹500', '18:07 · कैमराआईडी: अज्ञात · ₹५००', '18:07 · कैमरा नं. · ₹५००',
     '18:07 · कैमरा नं. अनुपलब्ध · ₹५००', '18:07 · रु. ५०० · ₹५००', '18:07 · ५०० रु. · ₹५००',
     '18:07 · 500/- · ₹500', '18:07 · 500/- INR · ₹500',
+    '18:07 · INR 500 only · ₹500', '18:07 · Rs. 500 only · ₹500', '18:07 · रुपये ५०० मात्र · ₹५००',
   ]) {
     const { caseFile, confirmed, byKey, assessment } = pair(event);
     assert.equal(canConfirm(byKey.eventA), false, event);

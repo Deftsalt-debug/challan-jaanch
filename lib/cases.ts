@@ -274,7 +274,7 @@ function hasCamera(camera: string) {
     .replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
   const marker = payload.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
   if (!/[\p{L}\p{N}]/u.test(marker) || missingCamera.has(marker)) return false;
-  return !/^(?:(?:INR|RS|रु|रू|रुपय[ेा]|रुपए)(?:\.? *\d[\d. ]*)?|\d[\d. ]*(?:INR|RS|रु|रू|रुपय[ेा]|रुपए))$/u.test(payload);
+  return !/^(?:(?:INR|RS|रु|रू|रुपय[ेा]|रुपए)(?:\.? *\d.*)?|\d[\d. ]*(?:INR|RS|रु|रू|रुपय[ेा]|रुपए))$/u.test(payload);
 }
 
 function eventParts(value: string) {
