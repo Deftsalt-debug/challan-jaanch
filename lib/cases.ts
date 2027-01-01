@@ -258,23 +258,33 @@ export function factLimit(key: string): number {
 }
 
 const eventAmount = /^(?:(?:₹|INR|RS\.?) *)?(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?$/u;
-const cameraLabel = /^(?:CAMERA|CAM|CCTV|LOCATION|कैमरा|सीसीटीवी|स्थान)?(?:ID|CODE|NUMBER|NO|आईडी|कोड|नं|नंबर|नम्बर|संख्या|क्रमांक)?$/u;
+const cameraLabel = /^(?:CAMERA|CAM|CCTV|LOCATION|कैमरा|कैमरे|सीसीटीवी|स्थान)?(?:ID|CODE|NUMBER|NO|आईडी|आइडी|कोड|नं|नंबर|नम्बर|संख्या|क्रमांक)?$/u;
 const missingCamera = new Set([
-  'NA', 'NIL', 'NONE', 'NULL', 'UNKNOWN', 'UNAVAILABLE', 'ABSENT', 'MISSING', 'UNCLEAR', 'UNREADABLE',
+  'UNSPECIFIED', 'NA', 'NIL', 'NONE', 'NULL', 'UNKNOWN', 'UNAVAILABLE', 'ABSENT', 'MISSING', 'UNCLEAR', 'UNREADABLE',
   'NOCAMERA', 'NOLOCATION', 'NOCAM', 'NOTPRINTED', 'NOTPRESENT', 'NOTRECORDED',
   'NOTAPPLICABLE', 'NOTAVAILABLE', 'NOTKNOWN', 'NOTPROVIDED', 'NOTVISIBLE', 'NOTSHOWN', 'NOTGIVEN',
   'अज्ञात', 'अनुपलब्ध', 'अस्पष्ट', 'उपलब्धनहीं', 'पतानहीं', 'लागूनहीं', 'नहींदिया', 'दर्जनहीं', 'नहीं',
 ]);
 
 function hasCamera(camera: string) {
-  if (/\d{1,2} *: *\d{2}|₹|\d *\/ *[-−]/u.test(camera)) return false;
+  if (/₹|\d *\/ *[-−]/u.test(camera)) return false;
   // Ignore labels only for validation. Keep internal punctuation so RS-17 stays a code.
   const payload = camera
     .replace(/[\p{L}\p{M}\p{N}]+/gu, word => cameraLabel.test(word) ? '' : word)
     .replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
   const marker = payload.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
-  if (!/[\p{L}\p{N}]/u.test(marker) || missingCamera.has(marker)) return false;
-  return !/^(?:(?:INR|RS|रु|रू|रुपय[ेा]|रुपए)(?:\.? *\d.*)?|\d[\d. ]*(?:INR|RS|रु|रू|रुपय[ेा]|रुपए))$/u.test(payload);
+  if (!/[\p{L}\p{N}]/u.test(marker) || /^(?:0+|X+)$/u.test(marker) || missingCamera.has(marker)) return false;
+  // A complete date or clock reading is a different event field. Keep
+  // prefixed identifiers such as CAM-12:34 distinct from a bare timestamp.
+  if (!camera.endsWith('-' + payload) &&
+      /^(?:\d{1,2} *: *\d{2}(?: *: *\d{2})? *(?:[AP]M)?|\d{1,4}[./-]\d{1,2}[./-]\d{2,4})$/u.test(payload)) return false;
+  if (payload !== camera && /^(?:OR|AND|या|और|की|का|के)$/u.test(payload)) return false;
+
+  // Check both "Rs. 500" and "500 INR only" without rejecting RS-17 or RS123A.
+  const amount = payload.replace(/ *(?:ONLY|मात्र)$/u, '');
+  const unit = amount.replace(/^[\d. ]+|[\d. ]+$/gu, '');
+  if (unit === '' && amount !== payload) return false;
+  return !/^(?:INR|RS|RUPEES?|रु|रू|रुपय[ेा]|रुपए)$/u.test(unit);
 }
 
 function eventParts(value: string) {
