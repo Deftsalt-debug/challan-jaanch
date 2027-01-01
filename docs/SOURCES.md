@@ -2,6 +2,12 @@
 
 The comparison rules check values a person has confirmed. They never query a government system. When changing the rules, record the issuing body, date and scope and add examples where the comparison must stop.
 
+## Comparing duplicate events
+
+On 1 January 2027, Challan Jaanch updated its [record comparison](../lib/cases.ts) for Indian notices. The evidence comes from the two notices the person confirms. Challan Jaanch defines this product rule. It compares the records without deciding whether either notice is valid in a particular jurisdiction.
+
+The notice numbers must differ and the capture identifiers must match. Each event must supply a time, a camera or location, and an amount. The app compares the three values separately and accepts Devanagari digits. Use the same separator for both field boundaries. A grouped amount can look like two numeric fields, so use middle dots or an explicit currency marker to disambiguate a numeric camera. [Examples](../tests/duplicate-event.test.mjs) cover missing fields, conflicting records and complete matches.
+
 ## Dates
 
 The [Gazette of India](https://egazette.gov.in/WriteReadData/2026/269493.pdf#page=1) published G.S.R. 48(E) on 21 January 2026. See the [commencement clause](https://egazette.gov.in/WriteReadData/2026/269493.pdf#page=4) and the [Ministry’s answer to Rajya Sabha question 3764](https://sansad.in/getFile/annex/270/AU3764_TntZ75.pdf?source=pqars), dated 25 March 2026.

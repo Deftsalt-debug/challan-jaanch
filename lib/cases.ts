@@ -24,9 +24,7 @@ export interface DemoCase {
   shortTitle: Bilingual;
   story: Bilingual;
   issueDate: string;
-  jurisdiction: Bilingual;
   challanNumber: string;
-  amount: string;
   offence: Bilingual;
   occurredAt: string;
   location: Bilingual;
@@ -72,9 +70,7 @@ export const cases: Record<string, DemoCase> = {
       'एक नकली चालान नीली हैचबैक पर दर्ज है, लेकिन उसकी कार्रवाई-फोटो में काला दोपहिया दिखता है और नंबर का आख़िरी अंक अलग है।',
     ),
     issueDate: '2026-08-12',
-    jurisdiction: bi('Maharashtra · demonstration pack', 'महाराष्ट्र · डेमो पैक'),
     challanNumber: 'DEMO-MH-260812-1001',
-    amount: '₹1,000',
     offence: bi('Red-light violation · demo code', 'लाल बत्ती उल्लंघन · डेमो कोड'),
     occurredAt: '11 Aug 2026 · 09:42:18 IST',
     location: bi('Demo Junction A, Pune', 'डेमो जंक्शन A, पुणे'),
@@ -99,9 +95,7 @@ export const cases: Record<string, DemoCase> = {
       'आख़िरी अक्षर Z भी हो सकता है और 2 भी। चूँकि यही अक्षर नतीजा तय करता, चालान जाँच झूठा बेमेल बनाने से इनकार करता है।',
     ),
     issueDate: '2026-08-15',
-    jurisdiction: bi('Maharashtra · demonstration pack', 'महाराष्ट्र · डेमो पैक'),
     challanNumber: 'DEMO-MH-260815-2001',
-    amount: '₹2,000',
     offence: bi('Speeding · demo code', 'तेज़ रफ़्तार · डेमो कोड'),
     occurredAt: '14 Aug 2026 · 21:16:09 IST',
     location: bi('Demo Junction B, Mumbai', 'डेमो जंक्शन B, मुंबई'),
@@ -125,9 +119,7 @@ export const cases: Record<string, DemoCase> = {
       'दो अलग-अलग नकली चालान नंबर एक ही कैप्चर पहचान, समय, कैमरे, अपराध और राशि की ओर इशारा करते हैं।',
     ),
     issueDate: '2026-08-14',
-    jurisdiction: bi('Maharashtra · demonstration pack', 'महाराष्ट्र · डेमो पैक'),
     challanNumber: 'DEMO-MH-260814-3001 / 3002',
-    amount: '₹500 each',
     offence: bi('Stop-line violation · demo code', 'स्टॉप-लाइन उल्लंघन · डेमो कोड'),
     occurredAt: '14 Aug 2026 · 18:07:04 IST',
     location: bi('Demo Junction C, Mumbai', 'डेमो जंक्शन C, मुंबई'),
@@ -185,9 +177,7 @@ export function buildManualCase(kind: ManualCaseKind, input: ManualCaseInput, do
     id: `CJ-LOCAL-${Date.now().toString().slice(-6)}`,
     story,
     issueDate: isValidIsoDate(value(input.issueDate)) ? value(input.issueDate) : '',
-    jurisdiction: bi('State procedure must be confirmed', 'राज्य की प्रक्रिया पुष्ट करना ज़रूरी'),
     challanNumber: value(input.challanNumber),
-    amount: value(input.amount),
     offence: value(input.offence) ? bi(value(input.offence), value(input.offence)) : NOT_EXTRACTED,
     occurredAt: value(input.occurredAt),
     location: value(input.location) ? bi(value(input.location), value(input.location)) : NOT_EXTRACTED,
@@ -267,6 +257,30 @@ export function factLimit(key: string): number {
   return key.startsWith('event') ? 180 : 96;
 }
 
+const eventAmount = /^(?:(?:₹|INR|RS\.?) *)?(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?$/u;
+const missingCamera = new Set([
+  'NA', 'NIL', 'NONE', 'NULL', 'UNKNOWN', 'UNAVAILABLE', 'ABSENT', 'MISSING', 'UNCLEAR', 'UNREADABLE',
+  'NOTAPPLICABLE', 'NOTAVAILABLE', 'NOTKNOWN', 'NOTPROVIDED', 'NOTVISIBLE', 'NOTSHOWN', 'NOTGIVEN',
+  'अज्ञात', 'अनुपलब्ध', 'अस्पष्ट', 'उपलब्धनहीं', 'पतानहीं', 'लागूनहीं', 'नहींदिया', 'दर्जनहीं',
+]);
+
+function eventParts(value: string) {
+  const text = normaliseIdentifier(value).replace(/[०-९]/gu, digit => String(digit.charCodeAt(0) - 0x0966));
+  // A grouping comma in the amount must never manufacture a missing camera.
+  const parts = /^([^·,|]+)([·,|])([^·,|]+)\2(.+)$/u.exec(text);
+  if (!parts) return null;
+  const [, time, separator, camera, amount] = parts.map(part => part.trim());
+  if (separator === ',' && eventAmount.test(camera + ',' + amount)) return null;
+  if (!/^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/u.test(time) &&
+      !/^(?:0?[1-9]|1[0-2]):[0-5]\d(?::[0-5]\d)? ?[AP]M$/u.test(time)) return null;
+  // Strip punctuation for placeholder detection only. CAM-44 and CAM44 may be different cameras.
+  const label = camera.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+  if (!/[\p{L}\p{N}]/u.test(label) || missingCamera.has(label) || /^\d{1,2}:\d{2}/u.test(camera) ||
+      /^(?:₹|INR|RS\.?) *(?:\d|$)/u.test(camera)) return null;
+  if (!eventAmount.test(amount)) return null;
+  return { time, camera, amount };
+}
+
 /** Basic input checks only. We do not certify a vehicle registration format. */
 export function factProblem(fact: CaseFact): Bilingual | null {
   const value = fact.value.normalize('NFKC').trim();
@@ -279,9 +293,7 @@ export function factProblem(fact: CaseFact): Bilingual | null {
       return bi('Use the registration as printed, with letters, digits, spaces or hyphens. Include its digits.',
         'पंजीकरण जैसा छपा है वैसा भरें। अंग्रेज़ी अक्षर, अंक, खाली जगह या हाइफ़न इस्तेमाल करें। अंक ज़रूर भरें।');
     }
-  } else if (fact.key.startsWith('event') &&
-    (!/\p{N}{1,2}:\p{N}{2}/u.test(value) || !/\p{N}/u.test(value.replace(/\p{N}{1,2}:\p{N}{2}(?::\p{N}{2})?/u, '')) ||
-      !/\p{L}|[·,|]\s*\p{N}+\s*[·,|]/u.test(value))) {
+  } else if (fact.key.startsWith('event') && !eventParts(value)) {
     return bi('Include the time, camera or location code, and amount. For example, 18:07 · CAM-44 · ₹500.',
       'समय, कैमरा या स्थान कोड और राशि भरें। उदाहरण के लिए 18:07 · CAM-44 · ₹500।');
   } else if (classKeys.includes(fact.key) && !Object.hasOwn(vehicleFamilies, fact.value)) {
@@ -336,7 +348,11 @@ export function assessCase(caseFile: DemoCase, confirmed: Set<string>): Assessme
       };
     }
     const same = (left: string, right: string) => normaliseIdentifier(left) === normaliseIdentifier(right);
-    const exactDuplicate = !same(byKey.challanA.value, byKey.challanB.value) && same(byKey.captureA.value, byKey.captureB.value) && same(byKey.eventA.value, byKey.eventB.value);
+    const first = eventParts(byKey.eventA.value);
+    const second = eventParts(byKey.eventB.value);
+    const exactDuplicate = !same(byKey.challanA.value, byKey.challanB.value) &&
+      same(byKey.captureA.value, byKey.captureB.value) && first && second &&
+      first.time === second.time && first.camera === second.camera && first.amount === second.amount;
     if (exactDuplicate) {
       return {
         outcome: 'supported',
@@ -630,12 +646,4 @@ export function deadlineFor(caseFile: DemoCase, today = new Date()): { date: str
   const now = Date.parse(indiaDate(today));
   const daysLeft = Math.ceil((deadline - now) / 86_400_000);
   return { date, daysLeft, status: daysLeft > 0 ? 'open' : daysLeft === 0 ? 'today' : 'passed' };
-}
-
-export function sourceTone(source: FactSource): string {
-  if (source === 'photo') return 'photo';
-  if (source === 'vehicle') return 'vehicle';
-  if (source === 'second-challan') return 'second';
-  if (source === 'user') return 'user';
-  return 'challan';
 }
