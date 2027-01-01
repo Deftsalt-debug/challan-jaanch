@@ -258,6 +258,7 @@ export function factLimit(key: string): number {
 }
 
 const eventAmount = /^(?:(?:₹|INR|RS\.?) *)?(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?$/u;
+const cameraLabel = /^(?:CAMERA|CAM|CCTV|LOCATION|कैमरा|सीसीटीवी|स्थान)?(?:ID|CODE|NUMBER|NO|आईडी|कोड|नं|नंबर|नम्बर|संख्या|क्रमांक)?$/u;
 const missingCamera = new Set([
   'NA', 'NIL', 'NONE', 'NULL', 'UNKNOWN', 'UNAVAILABLE', 'ABSENT', 'MISSING', 'UNCLEAR', 'UNREADABLE',
   'NOCAMERA', 'NOLOCATION', 'NOCAM', 'NOTPRINTED', 'NOTPRESENT', 'NOTRECORDED',
@@ -266,12 +267,14 @@ const missingCamera = new Set([
 ]);
 
 function hasCamera(camera: string) {
-  // Keep the printed identifier intact for comparison. Strip labels only when checking for missing evidence.
-  const value = camera.replace(/^(?:CAMERA|LOCATION|CAM|कैमरा|स्थान)(?: *(?:ID|CODE|आईडी|कोड))?(?:[ :#.-]+|$)/u, '');
-  const words = value.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
-  if (!/[\p{L}\p{N}]/u.test(words) || missingCamera.has(words)) return false;
-  if (/\d{1,2} *: *\d{2}|₹/u.test(value)) return false;
-  return !/^(?:(?:INR|RS\.?|रुपये?) *(?:\d.*)?|[\d. ]+(?:INR|RS\.?|रुपये?))$/u.test(value);
+  if (/\d{1,2} *: *\d{2}|₹|\d *\/ *[-−]/u.test(camera)) return false;
+  // Ignore labels only for validation. Keep internal punctuation so RS-17 stays a code.
+  const payload = camera
+    .replace(/[\p{L}\p{M}\p{N}]+/gu, word => cameraLabel.test(word) ? '' : word)
+    .replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
+  const marker = payload.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+  if (!/[\p{L}\p{N}]/u.test(marker) || missingCamera.has(marker)) return false;
+  return !/^(?:(?:INR|RS|रु|रू|रुपय[ेा]|रुपए)(?:\.? *\d.*)?|\d[\d. ]*(?:INR|RS|रु|रू|रुपय[ेा]|रुपए))$/u.test(payload);
 }
 
 function eventParts(value: string) {
