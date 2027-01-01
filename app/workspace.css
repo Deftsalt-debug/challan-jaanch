@@ -231,12 +231,6 @@
   color: var(--muted);
   cursor: default;
 }
-.ai-reader .btn {
-  border-color: var(--control);
-}
-.ai-reader .btn:disabled {
-  border-color: transparent;
-}
 .review-notice {
   margin-bottom: 1rem;
   max-width: 70ch;
@@ -543,9 +537,6 @@
   margin-top: 0.32rem;
   font-weight: 440;
 }
-.notice-box {
-  border-top: none;
-}
 .notice-box > summary {
   padding-top: 0;
 }
@@ -562,7 +553,6 @@
   z-index: 1;
 }
 .compare-bar > .review-index {
-  color: var(--muted);
   font-weight: 640;
   font-variant-numeric: tabular-nums;
 }
@@ -858,9 +848,6 @@
   text-decoration: underline;
   text-underline-offset: 0.18em;
   text-decoration-thickness: 1px;
-}
-.review-links {
-  padding-block: 0.75rem 1rem;
 }
 .review-links ol {
   list-style: none;
